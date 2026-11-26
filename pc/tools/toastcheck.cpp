@@ -1,0 +1,43 @@
+// Show the receiver's notifications without an Apple device, to check that Windows
+// displays them. Usage: toastcheck [ask|progress|done]   (default: ask)
+#include <windows.h>
+
+#include <winrt/base.h>
+
+#include <cstdio>
+#include <string>
+#include <thread>
+
+#include "paths.hpp"
+#include "toast.hpp"
+
+using namespace c5::pc;
+
+int main(int argc, char **argv)
+{
+    winrt::init_apartment();
+    const std::string what = argc > 1 ? argv[1] : "ask";
+    // The shortcut points to the program next to this one, as the program sets it up.
+    wchar_t self[MAX_PATH];
+    GetModuleFileNameW(nullptr, self, MAX_PATH);
+    win::toast_setup(L"velopack.C5AirDrop", L"C5 AirDrop",
+                     std::filesystem::path(self).parent_path() / "c5airdrop.exe",
+                     [](const std::string &s) { std::printf("%s\n", s.c_str()); });
+    if (what == "ask") {
+        const auto preview = data_dir() / "preview.jpg";
+        const bool ok = win::toast_ask(L"Test möchte etwas senden", L"Beispiel.mp4 · 6,1 MB",
+                                       std::filesystem::exists(preview) ? preview : std::filesystem::path(),
+                                       std::chrono::seconds(60));
+        std::printf("answer: %s\n", ok ? "accept" : "decline or no answer");
+    } else if (what == "progress") {
+        for (int i = 0; i <= 10; i++) {
+            win::toast_progress(L"Empfange von Test", L"Beispiel.mp4", i / 10.0,
+                                std::to_wstring(i * 10) + L" %");
+            std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        }
+    } else {
+        win::toast_done(L"Gespeichert in Downloads", L"Beispiel.mp4", {downloads_dir() / "Beispiel.mp4"});
+        std::this_thread::sleep_for(std::chrono::seconds(10));
+    }
+    return 0;
+}

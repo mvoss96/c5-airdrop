@@ -1,0 +1,19 @@
+menu "c5-airdrop"
+
+config C5_ECHO_SERVICE
+    bool "TCP test services for protocol tests"
+    default n
+    help
+        Echo (port 7), discard (port 9) and source (port 19) on the stick itself. The PC
+        test counterpart connects to [::1] through the USB protocol to test connections,
+        credit and throughput without an Apple device. Test builds only (sdkconfig.test).
+
+config C5_CHANNEL_HOP
+    bool "Channel hopping like Apple devices (dual-band chips)"
+    default y
+    help
+        While exchanging data with a peer, announce its channel sequence (6, 44, 149) and
+        switch the radio to the announced channel in each slot. Without it an idle iPhone
+        often did not send to the stick at all (lessons.md). Only on chips with 5 GHz.
+
+endmenu

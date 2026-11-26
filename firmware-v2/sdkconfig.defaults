@@ -1,0 +1,42 @@
+CONFIG_IDF_TARGET="esp32c5"
+# 4 MB is the smallest flash on C5 boards; larger flash works with this setting too
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_FREERTOS_HZ=1000
+# run time per task for the CPU statistics
+CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
+
+# Speed: optimise for performance. lwIP stays in flash: in IRAM it takes about 30 KB of
+# heap (lessons.md).
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# No PSRAM support: switched on, it slowed the code that runs from flash (lwIP, Wi-Fi) so
+# much that receiving fell from 890 to 783 KB/s, also on boards without PSRAM
+# (lessons.md).
+
+# Full CPU load is normal while a transfer runs. The task watchdog's idle check would
+# report it, and its report, written past the USB driver, breaks a frame and ends the
+# session; a hung task shows up on the PC as a missing sign of life instead.
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
+
+# TCP over AWDL (lessons.md): MTU 1460, MSS 1400, receive window 35 segments so a burst
+# fits into free heap, send buffer 30 segments to bridge a peer's off-channel slot.
+CONFIG_LWIP_TCP_MSS=1400
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=42000
+CONFIG_LWIP_TCP_WND_DEFAULT=49000
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=64
+# 6 connections, the AirDrop listener, and in the test build the echo service with its
+# 6 clients
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# BLE wake advertisement: controller only, raw HCI over VHCI, no host stack
+CONFIG_BT_ENABLED=y
+CONFIG_BT_CONTROLLER_ONLY=y
+# The controller's code runs from flash instead of IRAM: about 20 KB more heap, which the
+# USB receive buffer needs. BLE gets slower, which one second of advertising does not
+# notice. Espressif marks the option experimental.
+CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
+
+# Start time: no bootloader messages
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

@@ -1,0 +1,6 @@
+{
+  "name": "c5-pc-trial",
+  "version": "0.1.0",
+  "builtin-baseline": "29718cfec805208b4e2d80ed91e681143b488dd7",
+  "dependencies": ["openssl", "zlib"]
+}

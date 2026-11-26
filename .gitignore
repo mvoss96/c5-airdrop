@@ -1,0 +1,14 @@
+.mac-compute/
+__pycache__/
+.venv/
+host-data/
+firmware-v2/build/
+firmware-v2/sdkconfig
+firmware-v2/sdkconfig.old
+firmware-v2/managed_components/
+firmware-v2/dependencies.lock
+firmware-v2/out/
+firmware-v2/build-test/
+firmware-v2/build-c5/
+pc/build/
+pc/releases/
