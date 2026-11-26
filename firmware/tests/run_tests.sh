@@ -1,7 +1,7 @@
 #!/bin/sh
-# Build and run the unit tests of the decision code (firmware-v2/core) with the host g++,
+# Build and run the unit tests of the decision code (firmware/core) with the host g++,
 # under the same rules as on the C5: C++17, no exceptions, no RTTI.
-# Usage: sh firmware-v2/tests/run_tests.sh
+# Usage: sh firmware/tests/run_tests.sh
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/tests

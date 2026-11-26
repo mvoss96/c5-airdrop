@@ -1,4 +1,4 @@
-// The firmware package the program brings along (firmware-v2/tools/package.sh): bootloader,
+// The firmware package the program brings along (firmware/tools/package.sh): bootloader,
 // partition table and firmware with the offsets ESP-IDF wrote into flasher_args.json.
 #pragma once
 #include <array>

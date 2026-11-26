@@ -1,6 +1,6 @@
 // The PC side of the USB protocol: a session with one stick, connections with credit,
 // requests, and finding sticks (docs/plan.md, "USB protocol"). Messages, framing and
-// credit come from the firmware's code (firmware-v2/core).
+// credit come from the firmware's code (firmware/core).
 #pragma once
 #include <chrono>
 #include <condition_variable>

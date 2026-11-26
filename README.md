@@ -59,7 +59,7 @@ Set the GPIO and the mode under *Settings > LED on the stick*. The pin is stored
 The stick runs AWDL, the BLE advertisement that wakes Apple devices, mDNS, IPv6 and TCP.
 It talks to the PC over USB with a small framed protocol. The PC program does TLS, HTTP,
 binary plists, the cpio/gzip archives AirDrop uses, and the Windows interface. Both sides
-share the protocol code in `firmware-v2/core`.
+share the protocol code in `firmware/core`.
 
 - [docs/plan.md](docs/plan.md): design decisions and the USB protocol
 - [docs/lessons.md](docs/lessons.md): measurements, Apple quirks and what didn't work
@@ -69,7 +69,7 @@ share the protocol code in `firmware-v2/core`.
 Firmware (ESP-IDF v6.1):
 
 ```
-cd firmware-v2
+cd firmware
 idf.py build
 ```
 

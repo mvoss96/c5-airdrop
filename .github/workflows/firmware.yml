@@ -2,7 +2,7 @@
 # program: firmware.tgz and firmware.txt (version, protocol major.minor, package SHA-256),
 # which the tray app reads to offer the update. The release is marked as a pre-release, so
 # GitHub's "Latest" and Velopack's update feed keep pointing at the PC program.
-# Started by pushing a tag fw-v<version> that matches firmware-v2/VERSION, e.g. fw-v0.7.1.
+# Started by pushing a tag fw-v<version> that matches firmware/VERSION, e.g. fw-v0.7.1.
 name: Firmware
 
 on:
@@ -22,10 +22,10 @@ jobs:
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
-          cd firmware-v2
+          cd firmware
           v=$(cat VERSION)
           if [ "fw-v$v" != "${{ github.ref_name }}" ]; then
-            echo "tag ${{ github.ref_name }} does not match firmware-v2/VERSION ($v)"; exit 1
+            echo "tag ${{ github.ref_name }} does not match firmware/VERSION ($v)"; exit 1
           fi
           idf.py build
           sh tools/package.sh
@@ -38,8 +38,8 @@ jobs:
         with:
           name: firmware
           path: |
-            firmware-v2/out/firmware.tgz
-            firmware-v2/out/firmware.txt
+            firmware/out/firmware.tgz
+            firmware/out/firmware.txt
 
   publish:
     needs: build

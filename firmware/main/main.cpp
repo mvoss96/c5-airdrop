@@ -1,5 +1,5 @@
 /*
- * Firmware v2: the stick starts, picks a random address and follows the AWDL meshes in
+ * Firmware: the stick starts, picks a random address and follows the AWDL meshes in
  * range. It transmits (MIFs, TCP data, mDNS answers) only while the connection task says
  * it may: a PC program has a session and has set a country (docs/plan.md, M4). The PC
  * program talks to it over the USB protocol (connections.cpp); the status below reaches
