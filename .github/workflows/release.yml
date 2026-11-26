@@ -1,0 +1,75 @@
+# Build the firmware and the Windows program and publish them as one GitHub release.
+# Started by pushing a tag v<version> that matches pc/VERSION, e.g. v0.1.2.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd firmware-v2
+          idf.py build
+          sh tools/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: firmware-v2/out/firmware.tgz
+
+  windows:
+    needs: firmware
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: firmware
+      - name: Check version
+        shell: pwsh
+        run: |
+          $v = "v" + (Get-Content pc/VERSION -TotalCount 1).Trim()
+          if ($v -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} does not match pc/VERSION ($v)" }
+      # The runner's vcpkg clone may predate the baseline commit in pc/vcpkg.json.
+      - name: Update vcpkg
+        run: git -C "$env:VCPKG_INSTALLATION_ROOT" pull --quiet
+      # MSVC on PATH and VCToolsRedistDir for the C++ runtime that pack.ps1 copies: the
+      # variables vcvars64.bat changes, passed to the following steps.
+      - name: MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          if (-not $vs) { throw "no Visual Studio found" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$' -and [Environment]::GetEnvironmentVariable($matches[1]) -ne $matches[2]) {
+              "$($matches[1])=$($matches[2])" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed" }
+      - name: Build and test
+        run: |
+          cmake -S pc -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Pack
+        shell: pwsh
+        run: |
+          # The previous release lets vpk build a delta update; the first release has none.
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases
+          $global:LASTEXITCODE = 0
+          pwsh pc/tools/pack.ps1 -Build build -Firmware firmware/firmware.tgz -Out releases
+      - name: Publish
+        run: vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases --publish --tag "${{ github.ref_name }}" --releaseName "C5 AirDrop ${{ github.ref_name }}"

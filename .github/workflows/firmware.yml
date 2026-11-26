@@ -1,0 +1,66 @@
+# Build the firmware and publish it in the GitHub release "firmware", apart from the PC
+# program: firmware.tgz and firmware.txt (version, protocol major.minor, package SHA-256),
+# which the tray app reads to offer the update. The release is marked as a pre-release, so
+# GitHub's "Latest" and Velopack's update feed keep pointing at the PC program.
+# Started by pushing a tag fw-v<version> that matches firmware-v2/VERSION, e.g. fw-v0.7.1.
+name: Firmware
+
+on:
+  push:
+    tags: ["fw-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cd firmware-v2
+          v=$(cat VERSION)
+          if [ "fw-v$v" != "${{ github.ref_name }}" ]; then
+            echo "tag ${{ github.ref_name }} does not match firmware-v2/VERSION ($v)"; exit 1
+          fi
+          idf.py build
+          sh tools/package.sh
+          major=$(sed -n 's/.*kProtocolMajor = \([0-9]*\);.*/\1/p' core/link_types.hpp)
+          minor=$(sed -n 's/.*kProtocolMinor = \([0-9]*\);.*/\1/p' core/link_types.hpp)
+          sum=$(sha256sum out/firmware.tgz | cut -d' ' -f1)
+          printf 'version %s\nprotocol %s.%s\nsha256 %s\n' "$v" "$major" "$minor" "$sum" > out/firmware.txt
+          cat out/firmware.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: |
+            firmware-v2/out/firmware.tgz
+            firmware-v2/out/firmware.txt
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: firmware
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          v=$(sed -n 's/^version //p' firmware/firmware.txt)
+          if ! gh release view firmware -R "$REPO" > /dev/null 2>&1; then
+            gh release create firmware -R "$REPO" --prerelease --title "C5 firmware" --notes "Firmware $v"
+          fi
+          # The package first: an app that reads firmware.txt meanwhile finds the old package
+          # and rejects it by its checksum.
+          gh release upload firmware -R "$REPO" --clobber firmware/firmware.tgz
+          gh release upload firmware -R "$REPO" --clobber firmware/firmware.txt
+          gh release edit firmware -R "$REPO" --prerelease --title "C5 firmware $v" \
+            --notes "Firmware $v for the ESP32-C5 (tag ${{ github.ref_name }}). The tray app offers it to sticks with an older version."

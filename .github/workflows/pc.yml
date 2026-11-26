@@ -1,0 +1,36 @@
+# Build the PC program and run the unit tests on Windows and Linux.
+name: PC program
+
+on:
+  push:
+    paths: ["pc/**", "firmware-v2/core/**", "firmware-v2/tests/**", ".github/workflows/pc.yml"]
+  pull_request:
+    paths: ["pc/**", "firmware-v2/core/**", "firmware-v2/tests/**", ".github/workflows/pc.yml"]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The runner's vcpkg clone may predate the baseline commit in pc/vcpkg.json.
+      - name: Update vcpkg
+        run: git -C "$env:VCPKG_INSTALLATION_ROOT" pull --quiet
+      - name: Configure
+        run: cmake -S pc -B build "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install libraries
+        run: sudo apt-get update -q && sudo apt-get install -q -y libssl-dev zlib1g-dev ninja-build
+      - name: Configure
+        run: cmake -S pc -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

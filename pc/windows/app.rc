@@ -1,0 +1,47 @@
+// Icons of the program and the status area (make_icons.py builds the *-off ones), and the
+// version resource Windows shows in the file's properties.
+#pragma code_page(65001)
+#include <winver.h>
+
+#include "resource.h"
+
+// The first icon is also the program's icon, which notifications show through the
+// Start menu shortcut.
+IDI_APP              ICON   "app.ico"
+IDI_TRAY_DARK        ICON   "tray-dark.ico"
+IDI_TRAY_LIGHT       ICON   "tray-light.ico"
+IDI_TRAY_DARK_OFF    ICON   "tray-dark-off.ico"
+IDI_TRAY_LIGHT_OFF   ICON   "tray-light-off.ico"
+
+// C5PC_V1..3 and C5PC_VERSION_DOTTED come from pc/VERSION (CMakeLists.txt).
+#define C5_STR2(x) #x
+#define C5_STR(x) C5_STR2(x)
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     C5PC_V1, C5PC_V2, C5PC_V3, 0
+PRODUCTVERSION  C5PC_V1, C5PC_V2, C5PC_V3, 0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040704b0"                        // German, Unicode
+        BEGIN
+            VALUE "CompanyName",      "Marcus Voß"
+            VALUE "FileDescription",  "C5 AirDrop"
+            VALUE "FileVersion",      C5_STR(C5PC_VERSION_DOTTED)
+            VALUE "InternalName",     "c5airdrop"
+            VALUE "LegalCopyright",   "© 2026 Marcus Voß, MIT-Lizenz"
+            VALUE "OriginalFilename", "c5airdrop.exe"
+            VALUE "ProductName",      "C5 AirDrop"
+            VALUE "ProductVersion",   C5_STR(C5PC_VERSION_DOTTED)
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0407, 1200
+    END
+END
