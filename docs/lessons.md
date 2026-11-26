@@ -1,7 +1,7 @@
 # Verified facts and rules
 
 The project's record of what was measured on real devices, and of the rules the firmware
-(`firmware-v2/`) and the PC program (`pc/`) follow because of it. Keep every rule marked
+(`firmware/`) and the PC program (`pc/`) follow because of it. Keep every rule marked
 **Rule**; each one fixed a failure that was observed on real devices. Facts marked
 **Apple** describe behaviour of Apple devices that the design depends on. "Verified" means
 measured on hardware; "not isolated" means the change was made together with others and
@@ -380,7 +380,7 @@ case-insensitively, compression pointers are followed backwards only. A browse i
 answered while its known answers contain our PTR with at least half our TTL (2250 of
 4500 s), as RFC 6762 section 7.1 asks. Anything that cannot be read is answered: a wrong
 answer costs airtime, a wrong silence makes the stick undiscoverable (ESP32Drop had that
-twice). Of the eight queries captured by ESP32Drop (`firmware-v2/tests/reference`), v2
+twice). Of the eight queries captured by ESP32Drop (`firmware/tests/reference`), v2
 answers two; the prototype answered all eight, harmless only because of the 100 ms limit.
 (core/mdns.cpp `classify_query`)
 
@@ -437,7 +437,7 @@ level 3.** ESP-IDF's driver reads the 64-byte OUT FIFO byte by byte and asks the
 before each byte whether data is left (`usb_serial_jtag_ll_read_rxfifo`), at interrupt
 level 1 from flash. The PC can send the next packet only once the FIFO is empty, so this
 time limits PC -> stick. The project keeps a copy of the driver in
-`firmware-v2/components/esp_driver_usb_serial_jtag` (it replaces ESP-IDF's component)
+`firmware/components/esp_driver_usb_serial_jtag` (it replaces ESP-IDF's component)
 that reads `out_ep1_rec_data_cnt` once, then the bytes, then anything left the original
 way. C5 -> Mac, 3 runs each, with the 10 KB window:
 

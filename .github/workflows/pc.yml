@@ -3,9 +3,9 @@ name: PC program
 
 on:
   push:
-    paths: ["pc/**", "firmware-v2/core/**", "firmware-v2/tests/**", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "firmware/core/**", "firmware/tests/**", ".github/workflows/pc.yml"]
   pull_request:
-    paths: ["pc/**", "firmware-v2/core/**", "firmware-v2/tests/**", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "firmware/core/**", "firmware/tests/**", ".github/workflows/pc.yml"]
 
 jobs:
   windows:

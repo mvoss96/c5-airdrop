@@ -10,7 +10,7 @@ file(STRINGS VERSION C5PC_VERSION LIMIT_COUNT 1)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
 enable_testing()
 
-set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware-v2)
+set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware)
 
 # Warnings for our own code; MSVC also needs UTF-8 sources and a lean windows.h.
 function(c5_warnings target)

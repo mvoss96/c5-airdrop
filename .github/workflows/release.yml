@@ -19,13 +19,13 @@ jobs:
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
-          cd firmware-v2
+          cd firmware
           idf.py build
           sh tools/package.sh
       - uses: actions/upload-artifact@v7
         with:
           name: firmware
-          path: firmware-v2/out/firmware.tgz
+          path: firmware/out/firmware.tgz
 
   windows:
     needs: firmware

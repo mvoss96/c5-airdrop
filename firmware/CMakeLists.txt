@@ -10,4 +10,4 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 set(EXTRA_COMPONENT_DIRS core platform)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(c5_airdrop_v2)
+project(c5_airdrop)

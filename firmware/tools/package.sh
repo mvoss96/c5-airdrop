@@ -10,5 +10,5 @@ out=${2:-out/firmware.tgz}
 mkdir -p "$(dirname "$out")"
 cp VERSION "$build/VERSION"
 tar czf "$out" -C "$build" flasher_args.json VERSION bootloader/bootloader.bin \
-    partition_table/partition-table.bin c5_airdrop_v2.bin
+    partition_table/partition-table.bin c5_airdrop.bin
 echo "$out: firmware $(cat VERSION)"

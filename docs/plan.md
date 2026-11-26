@@ -1,4 +1,4 @@
-# Firmware v2: decisions
+# Firmware and PC program: decisions
 
 Decisions made for the firmware and the PC program, nothing else. Verified facts and the
 rules that follow from them are in [lessons.md](lessons.md). Decided on 2026-11-04.
@@ -32,7 +32,7 @@ rules that follow from them are in [lessons.md](lessons.md). Decided on 2026-11-
 | # | Decision |
 |---|---|
 | 1 | Decision code and hardware code separated; unit tests for the decision code. No record-and-replay simulation in v1 |
-| 2 | Everything rewritten, with lessons.md as the spec; stored reference values (`firmware-v2/tests/reference`) safeguard the details |
+| 2 | Everything rewritten, with lessons.md as the spec; stored reference values (`firmware/tests/reference`) safeguard the details |
 | 3 | USB protocol redesigned, keeping the proven framing (COBS, CRC, zero-byte delimiters) |
 | 4 | Two main tasks (radio, high priority; connections with USB and sockets), a BLE helper, only messages between them |
 | 5 | One firmware for all C5 boards; exactly one data stream; no PSRAM support (see Functions, Memory) |
@@ -106,7 +106,7 @@ set by the PC at run time.
 | Without administrator rights | Windows: the program starts at login (user autostart entry), not a Windows service. Linux: a `systemd --user` service |
 | Second instance | "Send to" starts the program again; this instance passes the file paths to the running one over a local interface reachable only by the user (Windows named pipe, Linux Unix socket) and exits. The interface carries only that; it can grow into a full front-end interface if Linux gets a front end |
 | First version | Receiving with a notification, accept/decline, files into Downloads; sending from "Send to" with a device picker; status icon; firmware update with one click. Windows first; on Linux the service without a front end |
-| Language | C++, so the PC program uses the firmware's protocol code (`firmware-v2/core`) unchanged and both share its tests. Python was ruled out because every user would need a Python installation or a bundled environment |
+| Language | C++, so the PC program uses the firmware's protocol code (`firmware/core`) unchanged and both share its tests. Python was ruled out because every user would need a Python installation or a bundled environment |
 | C++ rules | C++20 with the standard library: strings, containers, threads, `std::filesystem`; exceptions for real errors (files, network, TLS; C++/WinRT reports errors that way too). Code shared with the firmware keeps the firmware's rules |
 | Licence | MIT for the whole project. Parts that follow ESP32Drop keep its ISC notice |
 | Signing | Not signed at first; the README explains the SmartScreen warning. Once the project is public, apply to the SignPath Foundation (free signing for open-source projects), which MSIX for Windows stage 2 needs as well |

@@ -1,6 +1,6 @@
 # Build the Windows installer with Velopack from a finished Release build.
 # Usage (from a Visual Studio developer shell, with vpk on PATH):
-#   pwsh pc/tools/pack.ps1 -Build pc/build -Firmware firmware-v2/out/firmware.tgz -Out pc/releases
+#   pwsh pc/tools/pack.ps1 -Build pc/build -Firmware firmware/out/firmware.tgz -Out pc/releases
 # Writes Setup.exe, the full package and the release feed into -Out.
 param(
     [Parameter(Mandatory)] [string] $Build,     # CMake build folder with c5airdrop.exe
