@@ -32,27 +32,44 @@ enum Card {
     kInfoCard, kCards
 };
 
-// The LED card's choices in its drop-down, in the order of link::LedMode.
-constexpr const wchar_t *kLedLabels[] = {L"Aus", L"Aktivität", L"Immer an"};
+// The LED card's choices in its drop-down, by link::LedMode.
+const wchar_t *led_label(link::LedMode m)
+{
+    switch (m) {
+    case link::LedMode::Off: return tr(L"Off");
+    case link::LedMode::Traffic: return tr(L"Activity");
+    default: return tr(L"Always on");
+    }
+}
+// The line under the mode's title, by link::LedMode.
+const wchar_t *led_line(link::LedMode m)
+{
+    switch (m) {
+    case link::LedMode::Off: return tr(L"Stays dark");
+    case link::LedMode::Traffic: return tr(L"While sending and receiving");
+    default: return tr(L"While the stick runs");
+    }
+}
 // "GPIO23", "Keine", or a dash without a stick.
 std::wstring led_pin_label(int pin)
 {
     if (pin < 0) {
         return L"–";
     }
-    return pin == link::kNoLedPin ? L"Keine" : L"GPIO" + std::to_wstring(pin);
+    return pin == link::kNoLedPin ? tr(L"None") : L"GPIO" + std::to_wstring(pin);
 }
-
-constexpr const wchar_t *kLedLines[] = {L"Bleibt dunkel", L"Beim Senden und Empfangen",
-                                        L"Solange der Stick läuft"};
 
 // The LED card: a heading, then a row for the pin and one for the mode, as the stick's
 // card shows several devices.
 constexpr int kLedHeadDip = 52, kLedRowDip = 56;
 
-// The sections: their first card and title.
-constexpr std::pair<Card, const wchar_t *> kSections[] = {
-    {kNameCard, L"Empfangen"}, {kStickCard, L"Stick"}, {kAutostartCard, L"Allgemein"}};
+// The sections' first cards; section_title has their titles.
+constexpr Card kSections[] = {kNameCard, kStickCard, kAutostartCard};
+
+const wchar_t *section_title(size_t i)
+{
+    return i == 0 ? tr(L"Receiving") : i == 1 ? tr(L"Stick") : tr(L"General");
+}
 
 struct Window {
     HWND hwnd = nullptr;
@@ -128,7 +145,7 @@ void layout(Window &w)
     int y = top;
     size_t section = 0;
     for (int i = 0; i < kCards; i++) {
-        if (section < std::size(kSections) && kSections[section].first == i) {
+        if (section < std::size(kSections) && kSections[section] == i) {
             if (section > 0) {
                 y += px(w, 14) - gap;           // between sections, as on the send page
             }
@@ -283,9 +300,9 @@ void paint_settings(Window &w, HDC dc)
         draw_switch(w.originals_toggle, s.originals);
         Gdiplus::Pen separator(gp(t.card_border), 1.0f);
         for (int i = 0; i < 2; i++) {               // a separator above each LED row
-            const RECT r = led_row(w, i);
-            g.DrawLine(&separator, static_cast<float>(r.left + px(w, 52)), static_cast<float>(r.top),
-                       static_cast<float>(r.right - px(w, 16)), static_cast<float>(r.top));
+            const RECT row = led_row(w, i);
+            g.DrawLine(&separator, static_cast<float>(row.left + px(w, 52)), static_cast<float>(row.top),
+                       static_cast<float>(row.right - px(w, 16)), static_cast<float>(row.top));
         }
         if (led_mode_usable(w)) {
             button(w.led_button, Hit::Led);
@@ -328,45 +345,48 @@ void paint_settings(Window &w, HDC dc)
     if (w.host.back) {
         // the path "Senden > Einstellungen"; its first part leads back
         RECT h = w.header;
-        const int first = text(dc, w.fonts.title, w.hover == Hit::Home ? t.text : t.text2, L"Senden", h, DT_LEFT);
+        const int first = text(dc, w.fonts.title, w.hover == Hit::Home ? t.text : t.text2, tr(L"Send"), h,
+                               DT_LEFT);
         w.home = {h.left, h.top, h.left + first, h.bottom};
         h.left += first + px(w, 8);
         text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {h.left, h.top + px(w, 2), h.left + px(w, 16), h.bottom},
              DT_CENTER);
         h.left += px(w, 24);
-        text(dc, w.fonts.title, t.text, L"Einstellungen", h, DT_LEFT);
+        text(dc, w.fonts.title, t.text, tr(L"Settings"), h, DT_LEFT);
     } else {
-        text(dc, w.fonts.title, t.text, L"Einstellungen", w.header, DT_LEFT);
+        text(dc, w.fonts.title, t.text, tr(L"Settings"), w.header, DT_LEFT);
     }
     SaveDC(dc);                                 // the cards' texts, under the title only
     IntersectClipRect(dc, content.left, content.top, content.right, content.bottom);
     for (size_t i = 0; i < std::size(kSections); i++) {
-        text(dc, w.fonts.caption, t.text2, kSections[i].second, w.section_labels[i], DT_LEFT);
+        text(dc, w.fonts.caption, t.text2, section_title(i), w.section_labels[i], DT_LEFT);
     }
     const std::filesystem::path folder = s.download_dir.empty() ? downloads_dir() : s.download_dir;
     const int gap = px(w, 12);
     if (!w.edit) {
-        card_text(w, dc, w.cards[kNameCard], glyph::kName, L"Name auf Apple-Geräten",
-                  s.name.empty() ? wide(computer_name()) + L" (Name des PCs)" : wide(s.name),
+        card_text(w, dc, w.cards[kNameCard], glyph::kName, tr(L"Name on Apple devices"),
+                  s.name.empty() ? fmt(tr(L"{0} (the PC's name)"), wide(computer_name()))
+                                 : wide(s.name),
                   w.name_button.left - gap, t.text2);
         text(dc, w.fonts.glyphs, t.text, glyph::kEdit, w.name_button, DT_CENTER);
     } else {
-        card_text(w, dc, w.cards[kNameCard], glyph::kName, L"Name auf Apple-Geräten", L" ",
+        card_text(w, dc, w.cards[kNameCard], glyph::kName, tr(L"Name on Apple devices"), L" ",
                   w.name_button.left - gap, t.text2);
     }
-    card_text(w, dc, w.cards[kFolderCard], glyph::kFolder, L"Empfangene Dateien", folder.wstring(),
+    card_text(w, dc, w.cards[kFolderCard], glyph::kFolder, tr(L"Received files"), folder.wstring(),
               w.folder_button.left - gap, t.text2, DT_PATH_ELLIPSIS);
     text(dc, w.fonts.glyphs, t.text, glyph::kOpenFolder, w.folder_button, DT_CENTER);
-    card_text(w, dc, w.cards[kAutostartCard], glyph::kPower, L"Mit Windows starten", L"",
+    card_text(w, dc, w.cards[kAutostartCard], glyph::kPower, tr(L"Start with Windows"), L"",
               w.toggle.left - gap, t.text2);
-    card_text(w, dc, w.cards[kAcceptCard], glyph::kCheck, L"Automatisch annehmen",
-              L"Ohne Rückfrage, von jedem Gerät in der Nähe", w.accept_toggle.left - gap, t.text2);
-    card_text(w, dc, w.cards[kOriginalsCard], glyph::kPhoto, L"Originalformate behalten",
-              L"HEIC und HEVC unverändert, braucht Erweiterungen",
+    card_text(w, dc, w.cards[kAcceptCard], glyph::kCheck, tr(L"Accept automatically"),
+              tr(L"Without asking, from any device nearby"),
+              w.accept_toggle.left - gap, t.text2);
+    card_text(w, dc, w.cards[kOriginalsCard], glyph::kPhoto, tr(L"Keep original formats"),
+              tr(L"HEIC and HEVC unchanged, needs extensions"),
               w.originals_toggle.left - gap, t.text2);
     // the LED card: its heading, then per row a title, a line and a drop-down ("Aktivität ⌄")
     const RECT &lc = w.cards[kLedCard];
-    card_text(w, dc, {lc.left, lc.top, lc.right, lc.top + px(w, kLedHeadDip)}, glyph::kLight, L"LED am Stick",
+    card_text(w, dc, {lc.left, lc.top, lc.right, lc.top + px(w, kLedHeadDip)}, glyph::kLight, tr(L"LED on the stick"),
               L"", lc.right - px(w, 16), t.text2);
     auto led_row_text = [&](int i, const wchar_t *title, const std::wstring &line, const RECT &b,
                             const std::wstring &label, COLORREF color) {
@@ -380,13 +400,15 @@ void paint_settings(Window &w, HDC dc)
              DT_CENTER);
     };
     const int pin = w.stick.led_pin;
-    led_row_text(0, L"Anschluss", pin < 0 ? L"Erst einen Stick verbinden" : L"Wird im Stick gespeichert",
+    led_row_text(0, tr(L"Pin"),
+                 pin < 0 ? tr(L"Connect a stick first")
+                         : tr(L"Stored on the stick"),
                  w.led_pin_button, led_pin_label(pin), pin < 0 ? t.text2 : t.text);
-    led_row_text(1, L"Leuchtet", kLedLines[static_cast<int>(s.led)], w.led_button,
-                 kLedLabels[static_cast<int>(s.led)], led_mode_usable(w) ? t.text : t.text2);
+    led_row_text(1, tr(L"Lights up"), led_line(s.led), w.led_button, led_label(s.led),
+                 led_mode_usable(w) ? t.text : t.text2);
     if (multi) {
         card_text(w, dc, {sc.left, sc.top, sc.right, sc.top + px(w, 52)}, glyph::kStick,
-                  L"ESP32-Geräte", L"", sc.right - px(w, 16), t.text2);
+                  tr(L"ESP32 devices"), L"", sc.right - px(w, 16), t.text2);
     } else {
         text(dc, w.fonts.icons, t.text2, glyph::kStick,
              {sc.left + px(w, 16), sc.top, sc.left + px(w, 40), sc.bottom}, DT_CENTER);
@@ -412,7 +434,7 @@ void paint_settings(Window &w, HDC dc)
         }
     }
     const RECT &ic = w.cards[kInfoCard];
-    card_text(w, dc, ic, glyph::kInfo, L"Info",
+    card_text(w, dc, ic, glyph::kInfo, tr(L"About"),
               L"C5 AirDrop " + wide(program_version()) + L" · Marcus Voß",
               ic.right - px(w, 44), t.text2);
     text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {ic.right - px(w, 40), ic.top, ic.right - px(w, 16), ic.bottom},
@@ -443,14 +465,14 @@ void paint_info(Window &w, HDC dc)
     }
     // the path "Einstellungen > Info"; its first part leads back
     RECT h = w.header;
-    const int first = text(dc, w.fonts.title, w.hover == Hit::Back ? t.text : t.text2, L"Einstellungen",
+    const int first = text(dc, w.fonts.title, w.hover == Hit::Back ? t.text : t.text2, tr(L"Settings"),
                            h, DT_LEFT);
     w.crumb = {h.left, h.top, h.left + first, h.bottom};
     h.left += first + px(w, 8);
     text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {h.left, h.top + px(w, 2), h.left + px(w, 16), h.bottom},
          DT_CENTER);
     h.left += px(w, 24);
-    text(dc, w.fonts.title, t.text, L"Info", h, DT_LEFT);
+    text(dc, w.fonts.title, t.text, tr(L"About"), h, DT_LEFT);
 
     const RECT &c0 = w.info_cards[0];
     const int icon = px(w, 24);
@@ -462,18 +484,19 @@ void paint_info(Window &w, HDC dc)
     const int right = w.info_cards[0].right - px(w, 16);
     card_text(w, dc, c0, nullptr, L"C5 AirDrop",
               L"Version " + wide(program_version()) +
-                  L" · AirDrop für Windows mit einem ESP32-C5",
+                  L" · " + tr(L"AirDrop for Windows with an ESP32-C5"),
               right, t.text2);
     const RECT &c1 = w.info_cards[1];
-    card_text(w, dc, c1, glyph::kPerson, L"© 2026 Marcus Voß · MIT-Lizenz",
+    card_text(w, dc, c1, glyph::kPerson, tr(L"© 2026 Marcus Voß · MIT License"),
               L"github.com/mvoss96/c5-airdrop", c1.right - px(w, 44), t.accent);
     text(dc, w.fonts.glyphs, t.text2, glyph::kOpenLink, {c1.right - px(w, 40), c1.top, c1.right - px(w, 16), c1.bottom},
          DT_CENTER);
-    card_text(w, dc, w.info_cards[2], glyph::kLibrary, L"Enthaltene Software",
+    card_text(w, dc, w.info_cards[2], glyph::kLibrary, tr(L"Included software"),
               L"OpenSSL (Apache-2.0) · zlib · Velopack (MIT)",
               right, t.text2);
-    text(dc, w.fonts.caption, t.text2, L"Kein Apple-Produkt. AirDrop ist eine Marke von Apple.", w.note,
-         DT_LEFT | DT_END_ELLIPSIS);
+    text(dc, w.fonts.caption, t.text2,
+         tr(L"Not an Apple product. AirDrop is a trademark of Apple."),
+         w.note, DT_LEFT | DT_END_ELLIPSIS);
 }
 
 // One page on the window's background.
@@ -720,7 +743,8 @@ void act(Window &w, Hit h)
         Settings s = w.hooks.get();
         HMENU m = CreatePopupMenu();
         for (UINT i = 0; i < 3; i++) {
-            AppendMenuW(m, MF_STRING | (i == static_cast<UINT>(s.led) ? MF_CHECKED : 0), i + 1, kLedLabels[i]);
+            AppendMenuW(m, MF_STRING | (i == static_cast<UINT>(s.led) ? MF_CHECKED : 0), i + 1,
+                        led_label(static_cast<link::LedMode>(i)));
         }
         POINT at{w.led_button.left, w.led_button.bottom + px(w, 2)};
         ClientToScreen(w.hwnd, &at);
@@ -1033,12 +1057,13 @@ Window *make_page(HWND hwnd, const SettingsHooks &hooks, const PageHost &host)
 
 }  // namespace
 
-std::wstring german_detail(const std::string &detail)
+std::wstring detail_text(const std::string &detail)
 {
     std::wstring s = wide(detail);
     for (auto [from, to] : {std::pair{L", ", L" · "}, {L"firmware", L"Firmware"},
-                            {L"country", L"Land"}, {L"channel", L"Kanal"}}) {
-        for (size_t at; (at = s.find(from)) != std::wstring::npos;) {
+                            {L"country", tr(L"country")}, {L"channel", tr(L"channel")}}) {
+        // search on after the replacement, which may contain from again
+        for (size_t at = s.find(from); at != std::wstring::npos; at = s.find(from, at + wcslen(to))) {
             s.replace(at, wcslen(from), to);
         }
     }
@@ -1071,22 +1096,22 @@ StickView stick_view(const std::vector<Device> &devices, const FlashStatus &flas
         switch (flash.phase) {
         case Phase::Writing:
             r.dot = Dot::Ok;
-            r.title = L"Firmware " + v + L" wird geschrieben … " +
-                      std::to_wstring(static_cast<int>(flash.fraction * 100)) + L" %";
-            r.line = at(port, L"nicht abziehen");
+            r.title = fmt(tr(L"Writing firmware {0} … {1} %"), v,
+                          std::to_wstring(static_cast<int>(flash.fraction * 100)));
+            r.line = at(port, tr(L"do not unplug"));
             r.progress = flash.fraction;
             break;
         case Phase::Restarting:
             r.dot = Dot::Ok;
-            r.title = L"ESP32-C5 startet mit Firmware " + v + L" …";
-            r.line = at(port, L"dauert etwa 10 Sekunden");
+            r.title = fmt(tr(L"ESP32-C5 starting with firmware {0} …"), v);
+            r.line = at(port, tr(L"takes about 10 seconds"));
             break;
         default:
             r.dot = Dot::Error;
-            r.title = L"Firmware schreiben fehlgeschlagen";
-            r.line = at(port, L"neu einstecken und wiederholen");
+            r.title = tr(L"Writing the firmware failed");
+            r.line = at(port, tr(L"plug it in again and retry"));
             if (!flash_gone) {
-                r.button = L"Wiederholen";
+                r.button = tr(L"Retry");
                 r.action = Action::Flash;
             }
             break;
@@ -1109,28 +1134,30 @@ StickView stick_view(const std::vector<Device> &devices, const FlashStatus &flas
             const std::wstring chip = L"ESP32-C5";
             if (multi) {
                 r.title = chip;
-                r.tag = d.active ? L"in Benutzung" : L"";
+                r.tag = d.active ? tr(L"in use") : L"";
                 if (!d.active) {
-                    r.button = L"Benutzen";
+                    r.button = tr(L"Use");
                     r.action = Action::Use;
                 }
             } else {
-                r.title = chip + (d.active ? L" verbunden" : L" gefunden");
+                r.title = fmt(d.active ? tr(L"{0} connected") : tr(L"{0} found"),
+                              chip);
             }
-            r.line = d.active ? german_detail(d.detail)
+            r.line = d.active ? detail_text(d.detail)
                               : at(d.port, L"Firmware " + wide(version_text(d.firmware)));
             if (!d.matches) {
                 r.dot = Dot::Warn;
-                r.line += L" · passt nicht zu diesem Programm";
+                r.line += L" · ";
+                r.line += tr(L"does not match this program");
             }
             // offered only when it is newer
             if (bundled && d.firmware < *bundled) {
                 if (multi) {
-                    r.line += L" · " + v + L" liegt bei";
+                    r.line += L" · " + fmt(tr(L"{0} included"), v);
                 } else {
-                    r.title += L" · Firmware " + v + L" liegt bei";
+                    r.title += L" · " + fmt(tr(L"firmware {0} included"), v);
                 }
-                r.button = L"Aktualisieren";
+                r.button = tr(L"Update");
                 r.action = Action::Flash;
             }
             break;
@@ -1141,31 +1168,31 @@ StickView stick_view(const std::vector<Device> &devices, const FlashStatus &flas
             const auto chip = chips.find(d.serial);
             if (d.port == identifying) {
                 r.dot = Dot::Warn;
-                r.title = L"ESP32-Gerät";
-                r.line = at(d.port, L"wird identifiziert …");
+                r.title = tr(L"ESP32 device");
+                r.line = at(d.port, tr(L"identifying …"));
             } else if (chip == chips.end()) {
                 r.dot = Dot::Warn;
-                r.title = L"ESP32-Gerät";
-                r.line = at(d.port, L"Identifizieren startet es kurz neu");
-                r.button = L"Identifizieren";
+                r.title = tr(L"ESP32 device");
+                r.line = at(d.port, tr(L"Identify restarts it briefly"));
+                r.button = tr(L"Identify");
                 r.action = Action::Identify;
             } else if (chip->second == "ESP32-C5") {
                 r.dot = Dot::Warn;
                 r.title = L"ESP32-C5";
-                r.line = at(d.port, L"Installieren überschreibt den Inhalt");
+                r.line = at(d.port, tr(L"Install overwrites its contents"));
                 if (bundled) {
-                    r.button = L"Installieren";
+                    r.button = tr(L"Install");
                     r.action = Action::Flash;
                 }
             } else {
                 r.title = wide(chip->second);
-                r.line = at(d.port, L"nicht unterstützt");  // firmware exists for the C5 only
+                r.line = at(d.port, tr(L"not supported"));  // firmware exists for the C5 only
             }
             break;
         }
         case Device::Kind::Busy:
-            r.title = L"ESP32-Gerät";
-            r.line = at(d.port, L"von einem anderen Programm geöffnet");
+            r.title = tr(L"ESP32 device");
+            r.line = at(d.port, tr(L"opened by another program"));
             break;
         }
         if (flashing || !identifying.empty()) { // one device at a time
@@ -1179,8 +1206,8 @@ StickView stick_view(const std::vector<Device> &devices, const FlashStatus &flas
     }
     if (view.rows.empty()) {
         StickRow r;
-        r.title = L"Kein ESP32-C5 verbunden";
-        r.line = L"Stecken Sie den ESP32-C5 an einen USB-Anschluss";
+        r.title = tr(L"No ESP32-C5 connected");
+        r.line = tr(L"Plug the ESP32-C5 into a USB port");
         view.rows.push_back(r);
     }
     return view;

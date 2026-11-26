@@ -216,8 +216,11 @@ std::wstring size_text(uint64_t bytes)
     } else {
         swprintf(buf, 32, L"%.2f GB", bytes / 1e9);
     }
+    // the decimal separator of the user's number format, e.g. "6,1 MB" in Germany
+    wchar_t sep[4] = L".";
+    GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SDECIMAL, sep, 4);
     for (wchar_t *p = buf; *p; p++) {
-        *p = *p == L'.' ? L',' : *p;
+        *p = *p == L'.' ? sep[0] : *p;
     }
     return buf;
 }

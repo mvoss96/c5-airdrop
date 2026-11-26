@@ -134,11 +134,23 @@ if(WIN32)
     list(GET C5PC_VERSION_PARTS 2 C5PC_V3)
     set_source_files_properties(windows/app.rc PROPERTIES COMPILE_DEFINITIONS
         "C5PC_V1=${C5PC_V1};C5PC_V2=${C5PC_V2};C5PC_V3=${C5PC_V3};C5PC_VERSION_DOTTED=${C5PC_VERSION}")
+    # The program's texts: lang.cpp and the translations in lang/*.json, compiled in.
+    file(GLOB LANG_FILES ${CMAKE_CURRENT_SOURCE_DIR}/lang/*.json)
+    set(LANG_TABLES ${CMAKE_CURRENT_BINARY_DIR}/lang_tables.cpp)
+    add_custom_command(OUTPUT ${LANG_TABLES}
+        COMMAND ${CMAKE_COMMAND} -DOUT=${LANG_TABLES} -P ${CMAKE_CURRENT_SOURCE_DIR}/lang/embed.cmake
+                ${LANG_FILES}
+        DEPENDS ${LANG_FILES} ${CMAKE_CURRENT_SOURCE_DIR}/lang/embed.cmake)
+    # Configure again when a language file is added.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang)
+    add_library(c5_lang STATIC windows/lang.cpp ${LANG_TABLES})
+    target_include_directories(c5_lang PUBLIC windows)
+    c5_warnings(c5_lang)
     add_executable(c5airdrop WIN32 windows/main.cpp windows/toast.cpp windows/update.cpp
                    windows/firmware_fetch.cpp windows/settings_window.cpp windows/send_window.cpp
                    windows/ui.cpp windows/app.rc windows/app.manifest)
-    target_link_libraries(c5airdrop PRIVATE c5_core windowsapp user32 propsys comctl32 gdiplus msimg32
-                          dwmapi velopack winhttp bcrypt)
+    target_link_libraries(c5airdrop PRIVATE c5_core c5_lang windowsapp user32 propsys comctl32 gdiplus
+                          msimg32 dwmapi velopack winhttp bcrypt)
     c5_warnings(c5airdrop)
     # The import library names the DLL velopack_libc.dll.
     add_custom_command(TARGET c5airdrop POST_BUILD
@@ -149,19 +161,19 @@ if(WIN32)
     add_executable(settingscheck WIN32 tools/settingscheck.cpp windows/settings_window.cpp windows/ui.cpp
                    windows/app.rc windows/app.manifest)
     target_include_directories(settingscheck PRIVATE windows)
-    target_link_libraries(settingscheck PRIVATE c5_core windowsapp comctl32 gdiplus msimg32 dwmapi)
+    target_link_libraries(settingscheck PRIVATE c5_core c5_lang windowsapp comctl32 gdiplus msimg32 dwmapi)
     target_link_options(settingscheck PRIVATE /ENTRY:wmainCRTStartup)
     c5_warnings(settingscheck)
     # Shows the program's window with made-up devices and transfers.
     add_executable(sendcheck WIN32 tools/sendcheck.cpp windows/send_window.cpp windows/settings_window.cpp
                    windows/ui.cpp windows/app.rc windows/app.manifest)
     target_include_directories(sendcheck PRIVATE windows)
-    target_link_libraries(sendcheck PRIVATE c5_core windowsapp comctl32 gdiplus msimg32 dwmapi)
+    target_link_libraries(sendcheck PRIVATE c5_core c5_lang windowsapp comctl32 gdiplus msimg32 dwmapi)
     target_link_options(sendcheck PRIVATE /ENTRY:wmainCRTStartup)
     c5_warnings(sendcheck)
     # Shows the notifications without an Apple device.
     add_executable(toastcheck tools/toastcheck.cpp windows/toast.cpp)
     target_include_directories(toastcheck PRIVATE windows)
-    target_link_libraries(toastcheck PRIVATE c5_core windowsapp propsys)
+    target_link_libraries(toastcheck PRIVATE c5_core c5_lang windowsapp propsys)
     c5_warnings(toastcheck)
 endif()

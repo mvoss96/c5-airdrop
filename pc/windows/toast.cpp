@@ -20,6 +20,8 @@
 #include <memory>
 #include <mutex>
 
+#include "lang.hpp"
+
 namespace c5::pc::win {
 
 using namespace winrt::Windows::UI::Notifications;
@@ -261,8 +263,8 @@ void done(const std::wstring &title, const std::wstring &detail,
     ToastNotification t = make(
         L"<toast><visual><binding template=\"ToastGeneric\"><text>" + xml(title) +
         L"</text><text>" + xml(detail) + L"</text></binding></visual><actions>"
-        L"<action content=\"Im Ordner zeigen\" arguments=\"open\" activationType=\"foreground\"/>"
-        L"</actions></toast>");
+        L"<action content=\"" + xml(tr(L"Show in folder")) +
+        L"\" arguments=\"open\" activationType=\"foreground\"/></actions></toast>");
     t.Group(kGroup);
     t.Activated([items](const ToastNotification &, const winrt::Windows::Foundation::IInspectable &) {
         show_items(items);
@@ -284,7 +286,8 @@ bool toast_ask(const std::wstring &title, const std::wstring &detail,
                const std::filesystem::path &preview, std::chrono::seconds timeout)
 {
     try {
-        return ask(title, detail, preview, timeout, L"Annehmen", L"Ablehnen", L"ask");
+        return ask(title, detail, preview, timeout, tr(L"Accept"),
+                   tr(L"Decline"), L"ask");
     } catch (const winrt::hresult_error &e) {
         report("ask", e);                       // not shown: treated as declined
         return false;
