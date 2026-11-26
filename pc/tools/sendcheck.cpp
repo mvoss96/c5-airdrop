@@ -3,7 +3,8 @@
 // Usage: sendcheck [STATE]
 // STATE: devices (default: three devices, one per outcome), many (twelve devices), none
 // (searching, nobody answers), nostick, paused, nofiles (devices but no files), files
-// (forty files), settings (opens on the settings page).
+// (forty files), settings (opens on the settings page), readme (devices with plain names,
+// for the README's picture).
 // The files are this program's folder's own. Clicking a device pretends a transfer by its
 // name: "(declines)" declines after 2 s, "(fails)" fails halfway through the upload,
 // any other accepts after 2 s and uploads for 4 s.
@@ -56,6 +57,10 @@ std::vector<Peer> peers()
             all.push_back(peer(s, s.find("iPhone") != std::string::npos ? "iPhone" : "", id++));
         }
         return all;
+    }
+    if (g_state == L"readme") {
+        return {peer("Anna's iPhone", "iPhone", 1), peer("Ben's iPad", "iPad", 2),
+                peer("MacBook Pro", "MacBook Pro", 3)};
     }
     return {peer("Anna's iPhone", "iPhone", 1), peer("iPad (declines)", "iPad", 2),
             peer("MacBook Pro (fails)", "MacBook Pro", 3)};
@@ -137,6 +142,9 @@ int wmain(int argc, wchar_t **argv)
         g_state = argv[1];
     }
     g_paused = g_state == L"paused";
+    // sample values, so screenshots show no real computer name or user folder
+    g_settings.name = "Office PC";
+    g_settings.download_dir = L"C:\\Users\\Anna\\Downloads";
     win::SendHooks h;
     h.discover = discover;
     h.send = send;

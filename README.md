@@ -5,11 +5,7 @@ does the radio part: it speaks AWDL, Apple's peer-to-peer Wi-Fi on 5 GHz. The Wi
 program handles TLS, HTTP and the AirDrop protocol. To Apple devices the PC looks like
 any other AirDrop target.
 
-<p>
-  <img src="docs/images/receive-prompt.png" alt="Notification asking to accept a file" width="365">
-  &nbsp;
-  <img src="docs/images/send-window.png" alt="Send window with files and nearby devices" width="320">
-</p>
+![The send window, the settings and the notification that asks to accept a file](docs/images/overview.png)
 
 ## What it does
 
