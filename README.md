@@ -23,7 +23,7 @@ Speed is about 0.6 to 0.9 MB/s in both directions. The USB link to the C5 caps i
 
 - An ESP32-C5 board, connected through the chip's own USB port. The reference board is
   the ESP32-C5 SuperMini. On a board with two USB ports, use the one marked *USB*, not
-  *UART*.
+  *UART*. [hardware](hardware) has a USB stick board made for this project.
 - Windows 11, 64-bit. Administrator rights are not needed.
 - An iPhone, iPad or Mac with AirDrop.
 
