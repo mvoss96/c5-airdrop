@@ -20,6 +20,12 @@ Each folder holds the files EasyEDA Pro exports:
 `bom.csv` and `cpl.csv` are UTF-16 text with tabs, as EasyEDA writes them; JLCPCB takes
 them as they are.
 
+## Board thickness
+
+The tested stick was ordered 1.6 mm thick, the JLCPCB default. A USB-A port expects a
+thicker plug, so a 1.6 mm board needs a printed spacer on the plug to sit firmly; the case
+will have one built in. Alternatively, order the board 2.0 mm thick (not tried).
+
 Before ordering an untested board, check the schematic and the layout yourself. Set the
 LED pin in the program (*Settings > LED on the stick*) to the GPIO the schematic shows.
 
