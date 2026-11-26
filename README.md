@@ -81,7 +81,8 @@ cmake --build pc/build
 ctest --test-dir pc/build
 ```
 
-Releases are built by GitHub Actions (`.github/workflows`).
+Releases are built by GitHub Actions (`.github/workflows`). After a change to the
+interface, `python tools/readme-image/update.py` renews the picture at the top.
 
 ## Credits
 

@@ -1,5 +1,7 @@
 // Show the receiver's notifications without an Apple device, to check that Windows
-// displays them. Usage: toastcheck [ask|progress|done]   (default: ask)
+// displays them. Usage: toastcheck [ask|progress|done|readme]   (default: ask)
+// readme: the ask notification without the last preview picture, removed after 6 s, for
+// the README's picture.
 #include <windows.h>
 
 #include <winrt/base.h>
@@ -24,12 +26,14 @@ int main(int argc, char **argv)
     win::toast_setup(L"velopack.C5AirDrop", L"C5 AirDrop",
                      std::filesystem::path(self).parent_path() / "c5airdrop.exe",
                      [](const std::string &s) { std::printf("%s\n", s.c_str()); });
-    if (what == "ask") {
+    if (what == "ask" || what == "readme") {
         const auto preview = data_dir() / "preview.jpg";
+        const bool readme = what == "readme";
         const bool ok = win::toast_ask(
             win::fmt(win::tr(L"{0} wants to send something"), L"Anna's iPhone"),
             L"IMG_0413.MOV · 48 MB",
-            std::filesystem::exists(preview) ? preview : std::filesystem::path(), std::chrono::seconds(60));
+            !readme && std::filesystem::exists(preview) ? preview : std::filesystem::path(),
+            std::chrono::seconds(readme ? 6 : 60));
         std::printf("answer: %s\n", ok ? "accept" : "decline or no answer");
     } else if (what == "progress") {
         for (int i = 0; i <= 10; i++) {
