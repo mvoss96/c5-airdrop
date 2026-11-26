@@ -1,0 +1,5 @@
+# Files git must never convert line endings in.
+*.pdf binary
+*.step binary
+*.stl binary
+*.3mf binary
