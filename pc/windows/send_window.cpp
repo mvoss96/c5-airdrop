@@ -265,7 +265,7 @@ std::vector<fs::path> pick_files(HWND owner, const SendHooks &hooks, bool folder
         dialog->GetOptions(&o);
         dialog->SetOptions(o | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM |
                            (folders ? FOS_PICKFOLDERS : 0));
-        dialog->SetTitle(folders ? L"Ordner senden" : L"Dateien senden");
+        dialog->SetTitle(folders ? tr(L"Send folders") : tr(L"Send files"));
         winrt::com_ptr<IShellItemArray> items;
         if (SUCCEEDED(dialog->Show(owner)) && SUCCEEDED(dialog->GetResults(items.put()))) {
             DWORD n = 0;
@@ -383,10 +383,10 @@ private:
 // ---- layout and drawing ----------------------------------------------------------------
 
 // The buttons' words beside the files' label, and the links' in the empty card.
-constexpr wchar_t kAddButton[] = L"Hinzufügen";
-constexpr wchar_t kClearLink[] = L"Alle entfernen";
-constexpr wchar_t kPickFiles[] = L"Dateien auswählen";
-constexpr wchar_t kPickFolders[] = L"Ordner auswählen";
+const wchar_t *add_label() { return tr(L"Add"); }
+const wchar_t *clear_label() { return tr(L"Remove all"); }
+const wchar_t *pick_files_label() { return tr(L"Choose files"); }
+const wchar_t *pick_folders_label() { return tr(L"Choose folders"); }
 
 int text_width(const Window &w, HFONT font, const wchar_t *s)
 {
@@ -405,19 +405,19 @@ void layout_links(Window &w)
     const RECT &l = w.files_label;
     const int cy = (l.top + l.bottom) / 2, bh = px(w, 30);
     // icon 12..28, text from 36, chevron in the last 30
-    const int aw = px(w, 36) + text_width(w, w.fonts.body, kAddButton) + px(w, 30);
+    const int aw = px(w, 36) + text_width(w, w.fonts.body, add_label()) + px(w, 30);
     w.add_button = {l.right - aw, cy - bh / 2, l.right, cy + bh / 2};
     w.clear_link = {};
     if (!w.files.empty()) {
-        const int cw = text_width(w, w.fonts.body, kClearLink) + px(w, 24);
+        const int cw = text_width(w, w.fonts.body, clear_label()) + px(w, 24);
         w.clear_link = {w.add_button.left - px(w, 4) - cw, w.add_button.top, w.add_button.left - px(w, 4),
                         w.add_button.bottom};
     }
     w.add_files_link = w.add_folders_link = {};
     if (w.files.empty()) {
         const RECT &c = w.files_card;
-        const int fw = text_width(w, w.fonts.caption, kPickFiles) + px(w, 16);
-        const int ow = text_width(w, w.fonts.caption, kPickFolders) + px(w, 16);
+        const int fw = text_width(w, w.fonts.caption, pick_files_label()) + px(w, 16);
+        const int ow = text_width(w, w.fonts.caption, pick_folders_label()) + px(w, 16);
         const int x = (c.left + c.right - fw - px(w, 16) - ow) / 2;
         const int y = (c.top + c.bottom) / 2 + px(w, 12);      // under the centred title
         w.add_files_link = {x, y, x + fw, y + px(w, 24)};
@@ -627,32 +627,33 @@ void paint_files(Window &w, HDC dc)
     const RECT &a = w.add_button;
     const COLORREF add = clickable(w, kAddMenu) ? t.text : t.text2;
     text(dc, w.fonts.glyphs, add, glyph::kAdd, {a.left + px(w, 12), a.top, a.left + px(w, 28), a.bottom}, DT_CENTER);
-    text(dc, w.fonts.body, add, kAddButton, {a.left + px(w, 36), a.top, a.right - px(w, 30), a.bottom}, DT_LEFT);
+    text(dc, w.fonts.body, add, add_label(), {a.left + px(w, 36), a.top, a.right - px(w, 30), a.bottom}, DT_LEFT);
     text(dc, w.fonts.tiny, add, glyph::kChevronDown, {a.right - px(w, 30), a.top, a.right - px(w, 10), a.bottom},
          DT_CENTER);
-    text(dc, w.fonts.body, clickable(w, kClearAll) ? t.text : t.text2, kClearLink, w.clear_link, DT_CENTER);
+    text(dc, w.fonts.body, clickable(w, kClearAll) ? t.text : t.text2, clear_label(), w.clear_link, DT_CENTER);
     if (w.files.empty()) {
-        text(dc, w.fonts.caption, t.text2, L"Dateien", w.files_label, DT_LEFT);
+        text(dc, w.fonts.caption, t.text2, tr(L"Files"), w.files_label, DT_LEFT);
         const RECT &c = w.files_card;
         const int cy = (c.top + c.bottom) / 2;
         text(dc, w.fonts.large, t.text2, glyph::kOpenFolder, {c.left, cy - px(w, 56), c.right, cy - px(w, 16)},
              DT_CENTER);
-        text(dc, w.fonts.body, t.text, L"Dateien oder Ordner hierher ziehen", {c.left, cy - px(w, 12), c.right, cy + px(w, 8)},
-             DT_CENTER);
-        text(dc, w.fonts.caption, link, kPickFiles, w.add_files_link, DT_CENTER);
+        text(dc, w.fonts.body, t.text, tr(L"Drag files or folders here"),
+             {c.left, cy - px(w, 12), c.right, cy + px(w, 8)}, DT_CENTER);
+        text(dc, w.fonts.caption, link, pick_files_label(), w.add_files_link, DT_CENTER);
         text(dc, w.fonts.caption, t.text2, L"·",
              {w.add_files_link.right, w.add_files_link.top, w.add_folders_link.left, w.add_files_link.bottom},
              DT_CENTER);
-        text(dc, w.fonts.caption, link, kPickFolders, w.add_folders_link, DT_CENTER);
+        text(dc, w.fonts.caption, link, pick_folders_label(), w.add_folders_link, DT_CENTER);
         return;
     }
     // "3 Dateien", "2 Ordner", or "5 Elemente" for both
     const size_t n = w.files.size();
     const size_t folders = static_cast<size_t>(std::count(w.folders.begin(), w.folders.end(), true));
-    const std::wstring what = folders == 0 ? (n == 1 ? L" Datei" : L" Dateien")
-                              : folders == n ? L" Ordner"
-                                             : L" Elemente";
-    text(dc, w.fonts.caption, t.text2, L"Dateien · " + std::to_wstring(n) + what + L" · " + size_text(w.total),
+    const wchar_t *what = folders == 0 ? (n == 1 ? tr(L"{0} file") : tr(L"{0} files"))
+                          : folders == n ? (n == 1 ? tr(L"{0} folder") : tr(L"{0} folders"))
+                                         : tr(L"{0} items");
+    text(dc, w.fonts.caption, t.text2,
+         std::wstring(tr(L"Files")) + L" · " + fmt(what, std::to_wstring(n)) + L" · " + size_text(w.total),
          {w.files_label.left, w.files_label.top, w.clear_link.left - px(w, 8), w.files_label.bottom},
          DT_LEFT | DT_END_ELLIPSIS);
     const RECT &l = w.list;
@@ -742,9 +743,9 @@ void paint(Window &w, HDC dc)
         Gdiplus::Pen border(gp(missing && w.hover == kNoStick ? t.caution : t.card_border), 1.0f);
         g.DrawPath(&border, &panel);
     }
-    text(dc, w.fonts.title, t.text, L"Senden", w.header, DT_LEFT);
+    text(dc, w.fonts.title, t.text, tr(L"Send"), w.header, DT_LEFT);
     if (w.stick && !w.port.empty()) {           // where the stick is, left of the gear
-        text(dc, w.fonts.caption, t.text2, L"ESP32-C5 an " + wide(w.port),
+        text(dc, w.fonts.caption, t.text2, fmt(tr(L"ESP32-C5 on {0}"), wide(w.port)),
              {w.header.left, w.header.top, w.gear.left - px(w, 12), w.header.bottom}, DT_RIGHT);
     }
     text(dc, w.fonts.glyphs, w.hover == kSettings ? t.text : t.text2, glyph::kSettings, w.gear, DT_CENTER);
@@ -752,19 +753,20 @@ void paint(Window &w, HDC dc)
 
     // the label, and beside it what is going on: searching, what is missing, or why the
     // last send failed (a tile is too narrow for that)
-    text(dc, w.fonts.caption, t.text2, L"Geräte in der Nähe", w.label, DT_LEFT);
+    text(dc, w.fonts.caption, t.text2, tr(L"Devices nearby"), w.label, DT_LEFT);
     std::wstring state;
     for (const Item &it : w.items) {
         if (it.state == Item::State::Failed) {
-            state = L"Fehlgeschlagen: " + it.error;
+            state = fmt(tr(L"Failed: {0}"), it.error);
         }
     }
     if (state.empty() && w.sending < 0 && w.stick && !w.hooks.paused()) {
-        state = !w.items.empty() && w.files.empty() ? L"Erst Dateien hinzufügen" : L"Suche läuft …";
+        state = !w.items.empty() && w.files.empty() ? tr(L"Add files first")
+                                                    : tr(L"Searching …");
     }
     const bool missing = stick_missing(w);
     if (state.empty() && missing) {
-        state = L"Kein Stick";
+        state = tr(L"No stick");
     }
     text(dc, w.fonts.caption, missing ? t.caution : t.text2, state,
          {w.label.left + px(w, 140), w.label.top, w.label.right, w.label.bottom}, DT_RIGHT | DT_END_ELLIPSIS);
@@ -774,19 +776,19 @@ void paint(Window &w, HDC dc)
         // also shown for a stick without the program's firmware, which the settings flash
         const wchar_t *icon = glyph::kStick;
         COLORREF icon_color = t.caution;
-        std::wstring title = L"Kein ESP32-C5 bereit";
-        std::wstring line = L"Stick einstecken, oder hier klicken: Einstellungen und Firmware";
+        std::wstring title = tr(L"No ESP32-C5 ready");
+        std::wstring line = tr(L"Plug in the stick, or click here: settings and firmware");
         if (!missing) {
             icon_color = t.text2;
         }
         if (w.hooks.paused()) {
             icon = glyph::kPower;
-            title = L"Sichtbarkeit pausiert";
-            line = L"Zum Senden hier klicken, um sie fortzusetzen";
+            title = tr(L"Visibility paused");
+            line = tr(L"Click here to resume it and send");
         } else if (w.stick) {
             icon = glyph::kPhone;
-            title = L"Suche Geräte …";
-            line = L"Das Gerät muss entsperrt sein und AirDrop auf „Für jeden“ stehen.";
+            title = tr(L"Looking for devices …");
+            line = tr(L"The device must be unlocked with AirDrop set to Everyone.");
         }
         // centred in the card, as the empty files card
         const RECT &c = w.devices;
@@ -816,21 +818,21 @@ void paint(Window &w, HDC dc)
             }
             break;
         case Item::State::Asking:
-            value = L"Warte auf Annahme …";
+            value = tr(L"Waiting for acceptance …");
             break;
         case Item::State::Uploading:
-            value = size_text(it.done) + L" von " + size_text(it.total);
+            value = fmt(tr(L"{0} of {1}"), size_text(it.done), size_text(it.total));
             break;
         case Item::State::Sent:
-            value = L"Gesendet";
+            value = tr(L"Sent");
             color = t.ok;
             mark = glyph::kCheck;
             break;
         case Item::State::Declined:
-            value = L"Abgelehnt";
+            value = tr(L"Declined");
             break;
         case Item::State::Failed:
-            value = L"Fehlgeschlagen";
+            value = tr(L"Failed");
             break;
         }
         row_lines(w, dc, c, icon_for(it.peer), wide(it.peer.name), value, color, c.right - px(w, 44));
@@ -1057,8 +1059,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         } else if (h == kAddMenu) {
             // under the button, as a Windows drop-down button opens its menu
             HMENU m = CreatePopupMenu();
-            AppendMenuW(m, MF_STRING, 1, L"Dateien …");
-            AppendMenuW(m, MF_STRING, 2, L"Ordner …");
+            AppendMenuW(m, MF_STRING, 1, tr(L"Files …"));
+            AppendMenuW(m, MF_STRING, 2, tr(L"Folders …"));
             POINT at{w->add_button.left, w->add_button.bottom + px(*w, 2)};
             ClientToScreen(hwnd, &at);
             match_menus_to_theme(w->theme.dark);

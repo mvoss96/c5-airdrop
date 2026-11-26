@@ -14,6 +14,8 @@ using std::min;
 
 #include <string>
 
+#include "lang.hpp"
+
 namespace c5::pc::win {
 
 struct Theme {
@@ -56,7 +58,7 @@ int text(HDC dc, HFONT font, COLORREF color, const std::wstring &s, RECT r, UINT
 
 std::wstring wide(const std::string &utf8);
 std::string utf8(const std::wstring &w);
-// "640 KB", "6,1 MB", "4,16 GB", with a German decimal comma.
+// "640 KB", "6.1 MB", "4.16 GB", with the decimal separator of the user's number format.
 std::wstring size_text(uint64_t bytes);
 
 // Glyphs of Segoe Fluent Icons / Segoe MDL2 Assets.

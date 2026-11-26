@@ -53,7 +53,14 @@ constexpr UINT WM_FLASH = WM_APP + 7;           // the offer was taken: write th
 constexpr UINT WM_FIRMWARE = WM_APP + 8;        // lParam: a newer downloaded package
 constexpr UINT WM_RESUME = WM_APP + 9;          // the send window asks to be visible again
 constexpr UINT WM_CALL = WM_APP + 10;           // lParam: function<void()>* to run here (on_main)
-const wchar_t *kPausedStatus = L"pausiert, für Apple-Geräte unsichtbar";
+const wchar_t *paused_status()
+{
+    return win::tr(L"paused, hidden from Apple devices");
+}
+const wchar_t *searching_status()
+{
+    return win::tr(L"Looking for the ESP32-C5 …");
+}
 
 void open_send(const std::vector<fs::path> &files, bool settings = false);
 void set_paused(bool on);
@@ -63,7 +70,7 @@ HWND g_window;
 HINSTANCE g_instance;
 fs::path g_downloads;
 std::mutex g_status_mu;
-std::wstring g_status = L"Suche den ESP32-C5 …";
+std::wstring g_status = searching_status();
 bool g_present = false;
 std::atomic<bool> g_paused{false};              // visibility paused; the setting, set by the window thread
 std::atomic<bool> g_auto_accept{false};         // the setting, read by the receiver's threads
@@ -272,7 +279,7 @@ void start_flash(const std::string &port)
     // session: writing firmware resumes visibility.
     set_paused(false);
     set_flash({Phase::Writing, 0, port});
-    set_status(L"schreibt Firmware", true);
+    set_status(win::tr(L"writing firmware"), true);
     g_flash_thread = std::thread([port] {
         log_line("firmware: writing " + version_text(g_firmware->version) + " to " + port);
         g_receiver->pause(true);
@@ -396,12 +403,14 @@ void offer_update()
         return;
     }
     g_offered = true;
-    const std::wstring detail = L"Der ESP32-C5 an " + wide(g_offer_port) + L" hat " +
-                                wide(version_text(have)) + L", das Programm bringt " +
-                                wide(version_text(g_firmware->version)) +
-                                L" mit. Dauert etwa 15 Sekunden, Einstellungen bleiben.";
+    const std::wstring port = wide(g_offer_port), old_v = wide(version_text(have)),
+                       new_v = wide(version_text(g_firmware->version));
+    const std::wstring detail =
+        win::fmt(win::tr(L"The ESP32-C5 on {0} has {1}, this program brings {2}. Takes about 15 seconds; the settings stay."),
+                 port, old_v, new_v);
     std::thread([detail] {
-        if (win::toast_offer(L"Neue Firmware für den ESP32-C5", detail, L"Aktualisieren", L"Später",
+        if (win::toast_offer(win::tr(L"New firmware for the ESP32-C5"),
+                             detail, win::tr(L"Update"), win::tr(L"Later"),
                              std::chrono::minutes(10))) {
             PostMessageW(g_window, WM_FLASH, 0, 0);
         }
@@ -535,7 +544,7 @@ void set_paused(bool on)
     g_settings.paused = on;
     save_settings(settings_file(), g_settings);
     log_line(on ? "visibility paused" : "visibility resumed");
-    set_status(on ? kPausedStatus : L"Suche den ESP32-C5 …", false);
+    set_status(on ? paused_status() : searching_status(), false);
     bool busy;
     {
         std::lock_guard lock(g_status_mu);
@@ -556,13 +565,15 @@ void show_menu()
     }
     AppendMenuW(m, MF_STRING | MF_GRAYED, 0, status.c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kSendFiles, L"Dateien senden …");
-    AppendMenuW(m, MF_STRING, kOpenFolder, L"Empfangene Dateien öffnen");
+    AppendMenuW(m, MF_STRING, kSendFiles, win::tr(L"Send files …"));
+    AppendMenuW(m, MF_STRING, kOpenFolder, win::tr(L"Open received files"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kPause, g_paused ? L"Sichtbarkeit fortsetzen" : L"Sichtbarkeit pausieren");
-    AppendMenuW(m, MF_STRING, kSettings, L"Einstellungen …");
+    AppendMenuW(m, MF_STRING, kPause,
+                g_paused ? win::tr(L"Resume visibility")
+                         : win::tr(L"Pause visibility"));
+    AppendMenuW(m, MF_STRING, kSettings, win::tr(L"Settings …"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, kQuit, L"Beenden");
+    AppendMenuW(m, MF_STRING, kQuit, win::tr(L"Quit"));
     POINT p;
     GetCursorPos(&p);
     SetForegroundWindow(g_window);              // so the menu closes when clicking elsewhere
@@ -627,15 +638,15 @@ LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             std::lock_guard lock(g_note_mu);
             r = g_result;
         }
-        std::wstring title = L"Übertragung abgebrochen";
+        std::wstring title = win::tr(L"Transfer cancelled");
         if (r.complete) {
             // the folder as Explorer names it, e.g. "Desktop"; needs COM, so not on the
             // receiver's thread
             SHFILEINFOW info{};
-            title = L"Gespeichert in " +
-                    (SHGetFileInfoW(g_downloads.c_str(), 0, &info, sizeof(info), SHGFI_DISPLAYNAME)
-                         ? std::wstring(info.szDisplayName)
-                         : g_downloads.filename().wstring());
+            title = win::fmt(win::tr(L"Saved to {0}"),
+                             SHGetFileInfoW(g_downloads.c_str(), 0, &info, sizeof(info), SHGFI_DISPLAYNAME)
+                                 ? std::wstring(info.szDisplayName)
+                                 : g_downloads.filename().wstring());
         }
         win::toast_done(title, r.detail, r.items);
         return 0;
@@ -682,6 +693,13 @@ LRESULT CALLBACK window_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 
 // ---- receiver --------------------------------------------------------------------------
 
+// "3 Dateien", or "3 Elemente" with folders among them; n is more than one.
+std::wstring items_text(size_t n, bool folders)
+{
+    return win::fmt(folders ? win::tr(L"{0} items") : win::tr(L"{0} files"),
+                    std::to_wstring(n));
+}
+
 std::wstring ask_detail(const AskInfo &a)
 {
     if (a.files.empty()) {
@@ -695,10 +713,10 @@ std::wstring ask_detail(const AskInfo &a)
     if (a.files.size() == 1) {
         s = wide(a.files.front().name);
         if (folders && !size) {
-            return s + L" · Ordner";
+            return s + L" · " + win::tr(L"folder");
         }
     } else {
-        s = std::to_wstring(a.files.size()) + (folders ? L" Elemente" : L" Dateien");
+        s = items_text(a.files.size(), folders);
     }
     return size ? s + L" · " + size_text(size) : s;
 }
@@ -766,9 +784,11 @@ void run_receiver(Receiver &r, const std::atomic<bool> &stop)
         if (offer) {
             PostMessageW(g_window, WM_OFFER, 0, 0);
         }
-        const std::wstring d = active ? win::german_detail(active->detail) : L"";
+        const std::wstring d = active ? win::detail_text(active->detail) : L"";
         if (!flashing() && !g_paused) {
-            set_status(active ? L"bereit (" + d + L")" : L"kein ESP32-C5 gefunden", active != nullptr);
+            set_status(active ? win::fmt(win::tr(L"ready ({0})"), d)
+                              : win::tr(L"no ESP32-C5 found"),
+                       active != nullptr);
         }
     };
     r.on_ask = [&sender](const AskInfo &a) {
@@ -779,30 +799,32 @@ void run_receiver(Receiver &r, const std::atomic<bool> &stop)
                 .write(reinterpret_cast<const char *>(a.icon.data()),
                        static_cast<std::streamsize>(a.icon.size()));
         }
-        const std::wstring name =
-            wide(a.sender_name.empty() ? std::string("Ein Apple-Ger\xc3\xa4t") : a.sender_name);
+        const std::wstring name = a.sender_name.empty()
+                                      ? std::wstring(win::tr(L"An Apple device"))
+                                      : wide(a.sender_name);
         sender.set(name);
         if (g_auto_accept) {
             log_line("accepted automatically");
-            set_status(L"empfängt von " + name, true);
+            set_status(win::fmt(win::tr(L"receiving from {0}"), name), true);
             return true;                        // the progress notification follows
         }
-        const bool ok = win::toast_ask(name + L" möchte etwas senden", ask_detail(a),
-                                       preview, std::chrono::seconds(60));
+        const bool ok = win::toast_ask(win::fmt(win::tr(L"{0} wants to send something"), name),
+                                       ask_detail(a), preview, std::chrono::seconds(60));
         log_line(ok ? "accepted by the user" : "declined by the user");
         if (ok) {
-            set_status(L"empfängt von " + name, true);
+            set_status(win::fmt(win::tr(L"receiving from {0}"), name), true);
         }
         return ok;
     };
     // Progress and result go to the window thread: updating a toast takes long enough to
     // slow the upload from 890 to 835 KB/s when done on the thread that reads it.
     r.on_progress = [&sender](const std::string &file, uint64_t done, uint64_t total, double kbs) {
-        wchar_t status[64];
-        swprintf(status, 64, L"%s von %s · %.0f KB/s", size_text(done).c_str(),
-                 size_text(total).c_str(), kbs);
+        wchar_t speed[32];
+        swprintf(speed, 32, L" · %.0f KB/s", kbs);
+        const std::wstring status =
+            win::fmt(win::tr(L"{0} of {1}"), size_text(done), size_text(total)) + speed;
         std::lock_guard lock(g_note_mu);
-        g_progress = {L"Empfange von " + sender.get(), wide(file),
+        g_progress = {win::fmt(win::tr(L"Receiving from {0}"), sender.get()), wide(file),
                       total ? static_cast<double>(done) / total : 0.0, status};
         if (!g_progress_posted) {
             g_progress_posted = true;
@@ -828,14 +850,14 @@ void run_receiver(Receiver &r, const std::atomic<bool> &stop)
                 std::error_code ec;
                 return fs::is_directory(p, ec);
             });
-            detail = std::to_wstring(items.size()) + (folders ? L" Elemente" : L" Dateien");
+            detail = items_text(items.size(), folders);
         }
         {
             std::lock_guard lock(g_note_mu);
             g_result = {complete, detail, items};
         }
         PostMessageW(g_window, WM_RESULT, 0, 0);
-        set_status(L"bereit", true);
+        set_status(win::tr(L"ready"), true);
     };
     r.run(stop);
 }
@@ -976,7 +998,7 @@ void ensure_send_to()
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
                                    IID_PPV_ARGS(&link)))) {
         link->SetPath(exe_path().c_str());
-        link->SetDescription(L"Mit AirDrop an ein Apple-Gerät senden");
+        link->SetDescription(win::tr(L"Send to an Apple device with AirDrop"));
         IPersistFile *file = nullptr;
         if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
             file->Save(lnk.c_str(), TRUE);
@@ -1026,7 +1048,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
     g_paused = g_settings.paused;               // the receiver starts paused too (options_from)
     g_auto_accept = g_settings.auto_accept;
     if (g_paused) {
-        g_status = kPausedStatus;
+        g_status = paused_status();
     }
     wchar_t record[MAX_PATH];
     if (GetEnvironmentVariableW(L"C5AIRDROP_RECORD", record, MAX_PATH) > 0) {

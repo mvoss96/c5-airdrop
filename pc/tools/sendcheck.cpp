@@ -5,7 +5,7 @@
 // (searching, nobody answers), nostick, paused, nofiles (devices but no files), files
 // (forty files), settings (opens on the settings page).
 // The files are this program's folder's own. Clicking a device pretends a transfer by its
-// name: "(lehnt ab)" declines after 2 s, "(Fehler)" fails halfway through the upload,
+// name: "(declines)" declines after 2 s, "(fails)" fails halfway through the upload,
 // any other accepts after 2 s and uploads for 4 s.
 #include <windows.h>
 
@@ -16,6 +16,7 @@
 #include <thread>
 #include <vector>
 
+#include "lang.hpp"
 #include "send_window.hpp"
 
 using namespace c5::pc;
@@ -45,10 +46,10 @@ std::vector<Peer> peers()
     }
     if (g_state == L"many") {
         std::vector<Peer> all;
-        const char *names[] = {"Marcus iPhone 16", "iPad von Anna", "MacBook Air", "Jonas iPhone",
-                               "iPad Pro (lehnt ab)", "Lenas MacBook Pro", "iPhone 15", "Büro-iMac",
-                               "Peters iPhone (Fehler)", "iPad mini", "Mac Studio",
-                               "Ein sehr langer Gerätename, der nicht in die Zeile passt"};
+        const char *names[] = {"Anna's iPhone", "Ben's iPad", "MacBook Air", "Jonas iPhone",
+                               "iPad Pro (declines)", "Lena's MacBook Pro", "iPhone 15", "Office iMac",
+                               "Peter's iPhone (fails)", "iPad mini", "Mac Studio",
+                               "A very long device name that does not fit into the line"};
         uint8_t id = 1;
         for (const char *n : names) {
             const std::string s = n;
@@ -56,8 +57,8 @@ std::vector<Peer> peers()
         }
         return all;
     }
-    return {peer("Marcus iPhone 16", "iPhone", 1), peer("iPad (lehnt ab)", "iPad", 2),
-            peer("MacBook Pro (Fehler)", "MacBook Pro", 3)};
+    return {peer("Anna's iPhone", "iPhone", 1), peer("iPad (declines)", "iPad", 2),
+            peer("MacBook Pro (fails)", "MacBook Pro", 3)};
 }
 
 // The devices answer one after another, a few tenths of a second apart.
@@ -94,15 +95,15 @@ bool send(const Peer &peer, const std::vector<fs::path> &files,
     total = std::max<uint64_t>(total, 1);
     progress(Sender::Phase::Asking, 0, total);
     std::this_thread::sleep_for(2s);
-    if (peer.name.find("(lehnt ab)") != std::string::npos) {
+    if (peer.name.find("(declines)") != std::string::npos) {
         result = Sender::Result::Declined;
         return true;
     }
     for (int i = 1; i <= 40; i++) {
         std::this_thread::sleep_for(100ms);
-        if (peer.name.find("(Fehler)") != std::string::npos && i == 20) {
+        if (peer.name.find("(fails)") != std::string::npos && i == 20) {
             result = Sender::Result::Failed;
-            error = "Verbindung abgebrochen";
+            error = "connection lost";
             return true;
         }
         progress(Sender::Phase::Uploading, total * static_cast<uint64_t>(i) / 40, total);
@@ -149,9 +150,9 @@ int wmain(int argc, wchar_t **argv)
     h.settings.stick = [] {
         win::StickRow r;
         r.dot = win::StickRow::Dot::Ok;
-        r.title = L"ESP32-C5 verbunden";
-        r.line = L"COM4 · Firmware 0.8.0 · Land DE · Kanal 44";
-        return win::StickView{{r}};
+        r.title = win::fmt(win::tr(L"{0} connected"), L"ESP32-C5");
+        r.line = win::detail_text("COM4, firmware 0.11.0, country DE, channel 44");
+        return win::StickView{{r}, 23};
     };
     h.settings.stick_button = [](const win::StickRow &) {};
 

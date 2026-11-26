@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 
+#include "lang.hpp"
 #include "paths.hpp"
 #include "toast.hpp"
 
@@ -25,18 +26,20 @@ int main(int argc, char **argv)
                      [](const std::string &s) { std::printf("%s\n", s.c_str()); });
     if (what == "ask") {
         const auto preview = data_dir() / "preview.jpg";
-        const bool ok = win::toast_ask(L"Test möchte etwas senden", L"Beispiel.mp4 · 6,1 MB",
-                                       std::filesystem::exists(preview) ? preview : std::filesystem::path(),
-                                       std::chrono::seconds(60));
+        const bool ok = win::toast_ask(
+            win::fmt(win::tr(L"{0} wants to send something"), L"Anna's iPhone"),
+            L"IMG_0413.MOV · 48 MB",
+            std::filesystem::exists(preview) ? preview : std::filesystem::path(), std::chrono::seconds(60));
         std::printf("answer: %s\n", ok ? "accept" : "decline or no answer");
     } else if (what == "progress") {
         for (int i = 0; i <= 10; i++) {
-            win::toast_progress(L"Empfange von Test", L"Beispiel.mp4", i / 10.0,
-                                std::to_wstring(i * 10) + L" %");
+            win::toast_progress(win::fmt(win::tr(L"Receiving from {0}"), L"Anna's iPhone"),
+                                L"IMG_0413.MOV", i / 10.0, std::to_wstring(i * 10) + L" %");
             std::this_thread::sleep_for(std::chrono::milliseconds(500));
         }
     } else {
-        win::toast_done(L"Gespeichert in Downloads", L"Beispiel.mp4", {downloads_dir() / "Beispiel.mp4"});
+        win::toast_done(win::fmt(win::tr(L"Saved to {0}"), L"Downloads"), L"IMG_0413.MOV",
+                        {downloads_dir() / "IMG_0413.MOV"});
         std::this_thread::sleep_for(std::chrono::seconds(10));
     }
     return 0;

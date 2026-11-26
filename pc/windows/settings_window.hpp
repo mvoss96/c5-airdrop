@@ -86,7 +86,8 @@ bool settings_page_message(UINT msg, WPARAM wp, LPARAM lp, LRESULT &result);
 // The settings alone in a window of their own, as settingscheck shows them.
 void open_settings_window(const SettingsHooks &hooks);
 
-// "COM4, firmware 0.5.0, country DE, channel 44" from the core, in German.
-std::wstring german_detail(const std::string &detail);
+// "COM4, firmware 0.5.0, country DE, channel 44" from the core, as the page shows it:
+// "COM4 · Firmware 0.5.0 · Land DE · Kanal 44" in German.
+std::wstring detail_text(const std::string &detail);
 
 }  // namespace c5::pc::win
