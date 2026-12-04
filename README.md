@@ -14,8 +14,7 @@ Macs can send files to the PC and receive files from it.
 - **Flash the stick itself.** The program finds any ESP32-C5 on USB and installs or
   updates the firmware. You don't need esptool or a driver.
 
-Speed is about 0.6 to 0.9 MB/s in both directions. The USB link to the C5 caps it near
-0.9 MB/s. That's fine for photos and short videos, but slow for a 2 GB file.
+Speed is capped by the ESP32-C5's USB link at about 0.9 MB/s.
 
 ## What you need
 
