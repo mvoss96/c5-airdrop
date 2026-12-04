@@ -43,7 +43,3 @@ All parts print without support (0.4 mm nozzle, 0.2 mm layers).
 Assembly: slide the board into the shell from the back, tongue first through the front ring,
 lifting its end over the floor rib at the last millimetre. Lay the lid on about 2 mm too far
 back, let its hooks drop into the side walls and slide it forward until it snaps in.
-
-The parts are built in Solid Edge by `cad/bauen.py` (`python bauen.py alle`; Windows,
-pywin32). `cad/geometrie.py` holds every dimension; the script writes `cad/geometrie.par`,
-`cad/schale.par` and `cad/deckel.par` and exports the STEP files.
