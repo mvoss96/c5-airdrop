@@ -1,19 +1,13 @@
 # Hardware
 
-The program works with any ESP32-C5 board (see the main README). These are boards made for
-this project: a USB stick whose board edge is the USB-A plug, with a reset and a boot
-button, a status LED and a few GPIO pads.
+The program works with any ESP32-C5 board (see the main README). c5-stick-h4 is a board made
+for this project and tested with it: a USB stick whose board edge is the USB-A plug, with the
+module ESPC5-32-H4, a reset and a boot button, a status LED on GPIO23 and a few GPIO pads.
 
 ![c5-stick-h4, top: USB-A contacts, reset and boot button, LED and the ESP32-C5 module](pcb/c5-stick-h4/board-top.png)
 ![c5-stick-h4, bottom: the table of GPIO pads](pcb/c5-stick-h4/board-bottom.png)
 
-| Board | ESP32-C5 | Status |
-|---|---|---|
-| [c5-stick-h4](pcb/c5-stick-h4) | module ESPC5-32-H4 | Built and tested. LED on GPIO23 |
-| [c5-stick-mini](pcb/c5-stick-mini) | module ESP32-C5-MINI-1 | **Not built, not tested** |
-| [c5-stick-chip](pcb/c5-stick-chip) | ESP32-C5 chip, no module | **Not built, not tested. Layout not finished**: schematic and BOM only |
-
-Each folder holds the files EasyEDA Pro exports:
+[pcb/c5-stick-h4](pcb/c5-stick-h4) holds the files EasyEDA Pro exports:
 
 - `schematic.pdf`: the schematic
 - `gerber.zip`: Gerber and drill files for the board maker
@@ -26,11 +20,8 @@ them as they are.
 ## Board thickness
 
 The tested stick was ordered 1.6 mm thick, the JLCPCB default. A USB-A port expects a
-thicker plug, so a 1.6 mm board needs a printed spacer on the plug to sit firmly; the case
-will have one built in. Alternatively, order the board 2.0 mm thick (not tried).
-
-Before ordering an untested board, check the schematic and the layout yourself. Set the
-LED pin in the program (*Settings > LED on the stick*) to the GPIO the schematic shows.
+thicker plug, so a 1.6 mm board needs a 0.5 mm spacer under the plug to sit firmly. The case
+below has it built in. Alternatively, order the board 2.0 mm thick (not tried).
 
 ## Case
 
