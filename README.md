@@ -32,7 +32,7 @@ Speed is capped by the ESP32-C5's USB link at about 0.9 MB/s.
    [Releases](https://github.com/mvoss96/c5-airdrop/releases) and run it. The installer is
    not signed yet. When SmartScreen warns you, click *More info > Run anyway*.
 2. Plug in the board. Click the C5 AirDrop icon in the notification area, then the gear
-   icon. The board shows up under *Stick*: click *Install* to install the firmware.
+   icon. Open *Stick*: the board shows up there; click *Install* to install the firmware.
 3. The PC now shows up in AirDrop on nearby Apple devices.
 
 The program is in English, or in German when Windows is set to German.
@@ -50,7 +50,7 @@ in its contacts.
 ## LED
 
 Boards with a user LED can light it when data goes in or out. Set the GPIO and the mode
-under *Settings > LED on the stick*. The pin is stored on the stick.
+under *Settings > Stick*. The pin is stored on the stick.
 
 - c5-stick-h4: GPIO23.
 - ESP32-C5 SuperMini: GPIO23, and turn on *Inverted*: its LED lights when the pin is low.

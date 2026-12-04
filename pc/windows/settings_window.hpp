@@ -1,5 +1,5 @@
 // The settings in the style of the Windows 11 settings: one card per setting, changes
-// apply at once, and an info page behind them. Drawn by the program itself, since Win32
+// apply at once, and two pages behind them: the stick's (devices and LED) and the info page. Drawn by the program itself, since Win32
 // has no cards or toggle switches. They are a page of the program's window (see
 // send_window.hpp), or a window of their own for settingscheck.
 #pragma once
@@ -32,9 +32,11 @@ struct StickRow {
     bool operator==(const StickRow &) const = default;
 };
 
-// What the stick's card shows: one row is drawn as a plain card, several under a heading.
+// What the stick's page shows: one row is drawn as a plain card, several under a heading.
+// The settings page shows only summary: the stick in use, an update or the flash, no button.
 struct StickView {
     std::vector<StickRow> rows;
+    StickRow summary;
     int led_pin = -1;                           // the connected stick's LED setting, -1: no stick
     bool operator==(const StickView &) const = default;
 };

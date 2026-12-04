@@ -24,12 +24,18 @@ constexpr ULONGLONG kSlideMs = 200;              // page change, as in the Windo
 
 // ---- the window ------------------------------------------------------------------------
 
-enum class Hit { None, Home, Name, Folder, Toggle, Accept, Originals, Info, Back, Repo, Stick, LedPin, Led, LedLow };
+enum class Hit {
+    None, Home, Name, Folder, Toggle, Accept, Originals, StickPage, Info, Back, Repo, Stick, LedPin, Led,
+    LedLow
+};
 
-// The settings page's cards, top to bottom, in three sections (see kSections).
+// The settings page and the two pages behind it.
+enum class Page { Settings, Stick, Info };
+
+// The settings page's cards, top to bottom, in three sections (see kSections). The stick's
+// card is its summary and leads to the stick's page.
 enum Card {
-    kNameCard, kFolderCard, kAcceptCard, kOriginalsCard, kStickCard, kLedCard, kAutostartCard,
-    kInfoCard, kCards
+    kNameCard, kFolderCard, kAcceptCard, kOriginalsCard, kStickCard, kAutostartCard, kInfoCard, kCards
 };
 
 // The LED card's choices in its drop-down, by link::LedMode.
@@ -62,8 +68,8 @@ std::wstring led_pin_label(int pin)
     return L"GPIO" + std::to_wstring(link::led_gpio(static_cast<uint8_t>(pin)));
 }
 
-// The LED card: a heading, then rows for the pin, the mode and the polarity, as the stick's
-// card shows several devices.
+// The LED card on the stick's page: a heading, then rows for the pin, the mode and the
+// polarity, as the devices' card shows several devices.
 constexpr int kLedHeadDip = 52, kLedRowDip = 56;
 
 // The sections' first cards; section_title has their titles.
@@ -85,23 +91,26 @@ struct Window {
     HBRUSH card_brush = nullptr;
     Hit hover = Hit::None, pressed = Hit::None;
     bool tracking = false;
-    bool info_page = false;                     // the page shown, or being slid to
+    Page page = Page::Settings;                 // the page shown, or being slid to
+    Page from = Page::Settings;                 // during a slide: the page left
     ULONGLONG slide_start = 0;                  // 0: no slide running
     // layout, in pixels
-    RECT header{}, crumb{};                     // page title; "Einstellungen" in the path
+    RECT header{}, crumb{};                     // page title; "Einstellungen" in a page's path
     RECT home{};                                // "Senden" in the settings page's path
     RECT cards[kCards]{}, name_button{}, folder_button{}, toggle{}, accept_toggle{}, originals_toggle{};
-    RECT led_button{}, led_pin_button{}, led_low_toggle{};
     RECT section_labels[std::size(kSections)]{};
+    RECT devices{}, led_card{};                 // the stick's page
+    RECT led_button{}, led_pin_button{}, led_low_toggle{};
     StickView stick;                            // as drawn
     std::vector<RECT> stick_buttons;            // per row; empty where a row has none
     int stick_row = -1;                         // the row whose button was clicked
     RECT info_cards[3]{}, note{};
-    SIZE client{};                              // all the settings page holds
+    SIZE client{};                              // all the highest page holds
+    int settings_h = 0, stick_h = 0;            // the two pages' heights
     // In a host's window of fixed height (view_h; 0 in a window of its own) the settings
-    // page scrolls under its title.
+    // and the stick's page scroll under their title.
     int view_h = 0;
-    int scroll = 0, scroll_max = 0;
+    int scroll = 0, scroll_max = 0;             // of the page shown
 };
 
 Window *g_win = nullptr;
@@ -116,10 +125,11 @@ void make_fonts(Window &w)
     w.fonts.make(w.hwnd, w.dpi);
 }
 
-// Both pages: a title line, then cards. Settings, in sections with a label each as on
+// Every page: a title line, then cards. Settings, in sections with a label each as on
 // the send page: receiving (name, folder, accepting automatically, original formats),
-// the stick and its LED, and general (start with Windows, the info card leading to the
-// info page).
+// the stick (its summary, leading to the stick's page), and general (start with Windows,
+// the info card leading to the info page).
+// Stick: the devices' card and the LED card.
 // Info: program, author with the repository, contained software, and a note under them.
 // The LED's mode can be chosen only for a connected stick with an LED pin set.
 bool led_mode_usable(const Window &w)
@@ -130,7 +140,7 @@ bool led_mode_usable(const Window &w)
 // Row i of the LED card: 0 the pin, 1 the mode, 2 the polarity.
 RECT led_row(const Window &w, int i)
 {
-    const RECT &c = w.cards[kLedCard];
+    const RECT &c = w.led_card;
     const int top = c.top + px(w, kLedHeadDip) + i * px(w, kLedRowDip);
     return {c.left, top, c.right, top + px(w, kLedRowDip)};
 }
@@ -140,11 +150,8 @@ void layout(Window &w)
     const int pad = px(w, 16), gap = px(w, 4), width = px(w, 480);
     w.header = {pad, px(w, 8), width - pad, px(w, 44)};
     const int top = px(w, 52);
-    // the stick's card: a heading and a line per device when there are several
-    const int rows = static_cast<int>(w.stick.rows.size());
-    const int stick_h = rows > 1 ? px(w, 52) + rows * px(w, 56) : px(w, 66);
-    const int heights[kCards] = {px(w, 66), px(w, 66), px(w, 66), px(w, 66), stick_h,
-                                 px(w, kLedHeadDip + 3 * kLedRowDip), px(w, 52), px(w, 66)};
+    const int heights[kCards] = {px(w, 66), px(w, 66), px(w, 66), px(w, 66), px(w, 66), px(w, 52),
+                                 px(w, 66)};
     int y = top;
     size_t section = 0;
     for (int i = 0; i < kCards; i++) {
@@ -158,15 +165,29 @@ void layout(Window &w)
         w.cards[i] = {pad, y, width - pad, y + heights[i]};
         y += heights[i] + gap;
     }
-    w.client = {width, y - gap + pad};
-    // scrolled: the cards and labels move up under the title
-    w.scroll_max = w.view_h ? std::max(0, static_cast<int>(w.client.cy) - w.view_h) : 0;
+    w.settings_h = y - gap + pad;
+    // the stick's page: the devices' card, a heading and a line per device when there are
+    // several, then the LED card
+    const int rows = static_cast<int>(w.stick.rows.size());
+    w.devices = {pad, top, width - pad, top + (rows > 1 ? px(w, 52) + rows * px(w, 56) : px(w, 66))};
+    w.led_card = {pad, w.devices.bottom + px(w, 14), width - pad,
+                  w.devices.bottom + px(w, 14 + kLedHeadDip + 3 * kLedRowDip)};
+    w.stick_h = w.led_card.bottom + pad;
+    w.client = {width, std::max(w.settings_h, w.stick_h)};
+    // scrolled: the page's cards and labels move up under the title
+    const int page_h = w.page == Page::Stick ? w.stick_h : w.page == Page::Settings ? w.settings_h : 0;
+    w.scroll_max = w.view_h ? std::max(0, page_h - w.view_h) : 0;
     w.scroll = std::clamp(w.scroll, 0, w.scroll_max);
-    for (RECT &c : w.cards) {
-        OffsetRect(&c, 0, -w.scroll);
-    }
-    for (RECT &l : w.section_labels) {
-        OffsetRect(&l, 0, -w.scroll);
+    if (w.page == Page::Settings) {
+        for (RECT &c : w.cards) {
+            OffsetRect(&c, 0, -w.scroll);
+        }
+        for (RECT &l : w.section_labels) {
+            OffsetRect(&l, 0, -w.scroll);
+        }
+    } else if (w.page == Page::Stick) {
+        OffsetRect(&w.devices, 0, -w.scroll);
+        OffsetRect(&w.led_card, 0, -w.scroll);
     }
     auto right_button = [&](const RECT &card, int bw, int bh) {
         const int cy = (card.top + card.bottom) / 2;
@@ -226,46 +247,100 @@ void card_text(const Window &w, HDC dc, const RECT &c, const wchar_t *glyph,
          DT_LEFT | value_flags);
 }
 
+// A switch: a filled pill with a knob when on, an outline when off.
+void draw_switch(const Window &w, Gdiplus::Graphics &g, const RECT &sw, bool on)
+{
+    const Theme &t = w.theme;
+    const float kn = static_cast<float>(px(w, 12));
+    const float ky = (sw.top + sw.bottom) / 2.0f - kn / 2;
+    if (on) {
+        rounded(g, sw, (sw.bottom - sw.top) / 2.0f, t.accent, t.accent, false);
+        Gdiplus::SolidBrush knob(gp(t.on_accent));
+        g.FillEllipse(&knob, sw.right - px(w, 4) - kn, ky, kn, kn);
+    } else {
+        rounded(g, sw, (sw.bottom - sw.top) / 2.0f, t.card, t.text2);
+        Gdiplus::SolidBrush knob(gp(t.text2));
+        g.FillEllipse(&knob, static_cast<float>(sw.left + px(w, 4)), ky, kn, kn);
+    }
+}
+
+COLORREF dot_color(const Theme &t, StickRow::Dot d)
+{
+    const COLORREF dots[4] = {t.text2, t.ok, RGB(0xD8, 0x9B, 0x00), RGB(0xC4, 0x2B, 0x1C)};
+    return dots[static_cast<int>(d)];
+}
+
+// A stick row's dot at x, and its progress bar from x to right while a firmware is written.
+void row_marks(const Window &w, Gdiplus::Graphics &g, const StickRow &row, int x, int dot_cy, int bar_top,
+               int right)
+{
+    const Theme &t = w.theme;
+    const float dd = static_cast<float>(px(w, 8));
+    Gdiplus::SolidBrush dot(gp(dot_color(t, row.dot)));
+    g.FillEllipse(&dot, static_cast<float>(x), dot_cy - dd / 2, dd, dd);
+    if (row.progress >= 0) {
+        RECT bar{x, bar_top, right, bar_top + px(w, 3)};
+        rounded(g, bar, px(w, 2) * 0.5f, t.track, t.track, false);
+        bar.right = bar.left + static_cast<int>((bar.right - bar.left) * std::min(1.0, row.progress));
+        if (bar.right - bar.left > px(w, 3)) {
+            rounded(g, bar, px(w, 2) * 0.5f, t.accent, t.accent, false);
+        }
+    }
+}
+
+// A stick row's title with its tag after it, and its line under them, from x to right.
+void row_text(const Window &w, HDC dc, const StickRow &row, int x, int title_top, int line_top, int right)
+{
+    const Theme &t = w.theme;
+    const int title_w = text(dc, w.fonts.body, t.text, row.title,
+                             {x + px(w, 14), title_top, right, title_top + px(w, 20)}, DT_LEFT | DT_END_ELLIPSIS);
+    if (!row.tag.empty()) {
+        text(dc, w.fonts.caption, row.dot == StickRow::Dot::Warn ? dot_color(t, row.dot) : t.ok, row.tag,
+             {x + px(w, 14) + title_w + px(w, 8), title_top, right, title_top + px(w, 20)},
+             DT_LEFT | DT_END_ELLIPSIS);
+    }
+    text(dc, w.fonts.caption, t.text2, row.line, {x, line_top, right, line_top + px(w, 20)},
+         DT_LEFT | DT_END_ELLIPSIS);
+}
+
+// A page's path, "Einstellungen > Info"; its first part leads back.
+void paint_path(Window &w, HDC dc, const wchar_t *title)
+{
+    const Theme &t = w.theme;
+    RECT h = w.header;
+    const int first = text(dc, w.fonts.title, w.hover == Hit::Back ? t.text : t.text2, tr(L"Settings"),
+                           h, DT_LEFT);
+    w.crumb = {h.left, h.top, h.left + first, h.bottom};
+    h.left += first + px(w, 8);
+    text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {h.left, h.top + px(w, 2), h.left + px(w, 16), h.bottom},
+         DT_CENTER);
+    h.left += px(w, 24);
+    text(dc, w.fonts.title, t.text, title, h, DT_LEFT);
+}
+
+// The scroll position at the right edge, as in the send page's lists.
+void paint_scrollbar(const Window &w, HDC dc)
+{
+    if (w.scroll_max <= 0) {
+        return;
+    }
+    const RECT content = content_rect(w);
+    Gdiplus::Graphics g(dc);
+    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    const int lh = content.bottom - content.top;
+    const int th = std::max(px(w, 24), lh * lh / (lh + w.scroll_max));
+    const int ty = content.top + (lh - th) * w.scroll / w.scroll_max;
+    rounded(g, {content.right - px(w, 7), ty + px(w, 3), content.right - px(w, 4), ty + th - px(w, 3)}, 1.5f,
+            w.theme.text2, w.theme.text2, false);
+}
+
 void paint_settings(Window &w, HDC dc)
 {
     const Theme &t = w.theme;
     const Settings s = w.hooks.get();
-    // Where each row of the stick's card goes: one row fills the card, several sit under a
-    // heading.
-    const auto &rows = w.stick.rows;
-    const bool multi = rows.size() > 1;
-    const RECT &sc = w.cards[kStickCard];
-    struct Slot {
-        RECT r;
-        int title_top, line_top, dot_cy, bar_top;
-    };
-    std::vector<Slot> slots;
-    if (!multi) {
-        slots.push_back({sc, sc.top + px(w, 12), sc.top + px(w, 34), sc.top + px(w, 22),
-                         sc.bottom - px(w, 10)});
-    } else {
-        for (size_t i = 0; i < rows.size(); i++) {
-            const int top = sc.top + px(w, 52) + static_cast<int>(i) * px(w, 56);
-            slots.push_back({{sc.left, top, sc.right, top + px(w, 56)}, top + px(w, 8),
-                             top + px(w, 29), top + px(w, 18), top + px(w, 49)});
-        }
-    }
-    // the buttons' size follows their text
-    w.stick_buttons.assign(rows.size(), RECT{});
-    SelectObject(dc, w.fonts.body);
-    for (size_t i = 0; i < rows.size(); i++) {
-        if (rows[i].button.empty()) {
-            continue;
-        }
-        SIZE size{};
-        GetTextExtentPoint32W(dc, rows[i].button.c_str(), static_cast<int>(rows[i].button.size()),
-                              &size);
-        const RECT &r = slots[i].r;
-        const int bw = size.cx + px(w, 24), bh = px(w, 32), cy = (r.top + r.bottom) / 2;
-        w.stick_buttons[i] = {sc.right - px(w, 16) - bw, cy - bh / 2, sc.right - px(w, 16),
-                              cy + bh / 2};
-    }
     const RECT content = content_rect(w);
+    const RECT &sc = w.cards[kStickCard];
+    const StickRow &sum = w.stick.summary;
     {
         Gdiplus::Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -275,6 +350,7 @@ void paint_settings(Window &w, HDC dc)
             const bool hot = (i == kAutostartCard && w.hover == Hit::Toggle) ||
                              (i == kAcceptCard && w.hover == Hit::Accept) ||
                              (i == kOriginalsCard && w.hover == Hit::Originals) ||
+                             (i == kStickCard && w.hover == Hit::StickPage) ||
                              (i == kInfoCard && w.hover == Hit::Info);
             rounded(g, w.cards[i], r, hot ? t.card_hover : t.card, t.card_border);
         }
@@ -285,68 +361,10 @@ void paint_settings(Window &w, HDC dc)
             button(w.name_button, Hit::Name);
         }
         button(w.folder_button, Hit::Folder);
-        // the switches: a filled pill with a knob when on, an outline when off
-        auto draw_switch = [&](const RECT &sw, bool on) {
-            const float kn = static_cast<float>(px(w, 12));
-            const float ky = (sw.top + sw.bottom) / 2.0f - kn / 2;
-            if (on) {
-                rounded(g, sw, (sw.bottom - sw.top) / 2.0f, t.accent, t.accent, false);
-                Gdiplus::SolidBrush knob(gp(t.on_accent));
-                g.FillEllipse(&knob, sw.right - px(w, 4) - kn, ky, kn, kn);
-            } else {
-                rounded(g, sw, (sw.bottom - sw.top) / 2.0f, t.card, t.text2);
-                Gdiplus::SolidBrush knob(gp(t.text2));
-                g.FillEllipse(&knob, static_cast<float>(sw.left + px(w, 4)), ky, kn, kn);
-            }
-        };
-        draw_switch(w.toggle, w.hooks.autostart());
-        draw_switch(w.accept_toggle, s.auto_accept);
-        draw_switch(w.originals_toggle, s.originals);
-        Gdiplus::Pen separator(gp(t.card_border), 1.0f);
-        for (int i = 0; i < 3; i++) {               // a separator above each LED row
-            const RECT row = led_row(w, i);
-            g.DrawLine(&separator, static_cast<float>(row.left + px(w, 52)), static_cast<float>(row.top),
-                       static_cast<float>(row.right - px(w, 16)), static_cast<float>(row.top));
-        }
-        const bool low = led_mode_usable(w) && link::led_active_low(static_cast<uint8_t>(w.stick.led_pin));
-        draw_switch(w.led_low_toggle, low);
-        if (led_mode_usable(w)) {
-            button(w.led_button, Hit::Led);
-        } else {
-            rounded(g, w.led_button, rb, t.card, t.card_border);
-        }
-        if (w.stick.led_pin >= 0) {
-            button(w.led_pin_button, Hit::LedPin);
-        } else {                                // no stick: shown, not clickable
-            rounded(g, w.led_pin_button, rb, t.card, t.card_border);
-        }
-        // each row: a dot before its title, a separator above it, its button and bar
-        const COLORREF dots[4] = {t.text2, t.ok, RGB(0xD8, 0x9B, 0x00), RGB(0xC4, 0x2B, 0x1C)};
-        const float dd = static_cast<float>(px(w, 8));
-        for (size_t i = 0; i < rows.size(); i++) {
-            const StickRow &row = rows[i];
-            const Slot &sl = slots[i];
-            Gdiplus::SolidBrush dot(gp(dots[static_cast<int>(row.dot)]));
-            g.FillEllipse(&dot, static_cast<float>(sc.left + px(w, 52)), sl.dot_cy - dd / 2, dd, dd);
-            if (multi) {
-                g.DrawLine(&separator, static_cast<float>(sc.left + px(w, 52)),
-                           static_cast<float>(sl.r.top), static_cast<float>(sc.right - px(w, 16)),
-                           static_cast<float>(sl.r.top));
-            }
-            if (row.action == StickRow::Action::Flash) {
-                rounded(g, w.stick_buttons[i], rb, t.accent, t.accent, false);
-            } else if (row.action != StickRow::Action::None) {
-                rounded(g, w.stick_buttons[i], rb, t.button, t.button_border);
-            }
-            if (row.progress >= 0) {
-                RECT bar{sc.left + px(w, 52), sl.bar_top, sc.right - px(w, 16), sl.bar_top + px(w, 3)};
-                rounded(g, bar, px(w, 2) * 0.5f, t.track, t.track, false);
-                bar.right = bar.left + static_cast<int>((bar.right - bar.left) * std::min(1.0, row.progress));
-                if (bar.right - bar.left > px(w, 3)) {
-                    rounded(g, bar, px(w, 2) * 0.5f, t.accent, t.accent, false);
-                }
-            }
-        }
+        draw_switch(w, g, w.toggle, w.hooks.autostart());
+        draw_switch(w, g, w.accept_toggle, s.auto_accept);
+        draw_switch(w, g, w.originals_toggle, s.originals);
+        row_marks(w, g, sum, sc.left + px(w, 52), sc.top + px(w, 22), sc.bottom - px(w, 10), sc.right - px(w, 44));
     }
     if (w.host.back) {
         // the path "Senden > Einstellungen"; its first part leads back
@@ -390,8 +408,113 @@ void paint_settings(Window &w, HDC dc)
     card_text(w, dc, w.cards[kOriginalsCard], glyph::kPhoto, tr(L"Keep original formats"),
               tr(L"HEIC and HEVC unchanged, needs extensions"),
               w.originals_toggle.left - gap, t.text2);
+    // the stick's summary, with a chevron to its page
+    text(dc, w.fonts.icons, t.text2, glyph::kStick, {sc.left + px(w, 16), sc.top, sc.left + px(w, 40), sc.bottom},
+         DT_CENTER);
+    row_text(w, dc, sum, sc.left + px(w, 52), sc.top + px(w, 12), sc.top + px(w, 34), sc.right - px(w, 44));
+    text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {sc.right - px(w, 40), sc.top, sc.right - px(w, 16), sc.bottom},
+         DT_CENTER);
+    const RECT &ic = w.cards[kInfoCard];
+    card_text(w, dc, ic, glyph::kInfo, tr(L"About"),
+              L"C5 AirDrop " + wide(program_version()) + L" · Marcus Voß",
+              ic.right - px(w, 44), t.text2);
+    text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {ic.right - px(w, 40), ic.top, ic.right - px(w, 16), ic.bottom},
+         DT_CENTER);
+    RestoreDC(dc, -1);
+    paint_scrollbar(w, dc);
+}
+
+void paint_stick(Window &w, HDC dc)
+{
+    const Theme &t = w.theme;
+    const Settings s = w.hooks.get();
+    // Where each row of the devices' card goes: one row fills the card, several sit under a
+    // heading.
+    const auto &rows = w.stick.rows;
+    const bool multi = rows.size() > 1;
+    const RECT &sc = w.devices;
+    struct Slot {
+        RECT r;
+        int title_top, line_top, dot_cy, bar_top;
+    };
+    std::vector<Slot> slots;
+    if (!multi) {
+        slots.push_back({sc, sc.top + px(w, 12), sc.top + px(w, 34), sc.top + px(w, 22),
+                         sc.bottom - px(w, 10)});
+    } else {
+        for (size_t i = 0; i < rows.size(); i++) {
+            const int top = sc.top + px(w, 52) + static_cast<int>(i) * px(w, 56);
+            slots.push_back({{sc.left, top, sc.right, top + px(w, 56)}, top + px(w, 8),
+                             top + px(w, 29), top + px(w, 18), top + px(w, 49)});
+        }
+    }
+    // the buttons' size follows their text
+    w.stick_buttons.assign(rows.size(), RECT{});
+    SelectObject(dc, w.fonts.body);
+    for (size_t i = 0; i < rows.size(); i++) {
+        if (rows[i].button.empty()) {
+            continue;
+        }
+        SIZE size{};
+        GetTextExtentPoint32W(dc, rows[i].button.c_str(), static_cast<int>(rows[i].button.size()),
+                              &size);
+        const RECT &r = slots[i].r;
+        const int bw = size.cx + px(w, 24), bh = px(w, 32), cy = (r.top + r.bottom) / 2;
+        w.stick_buttons[i] = {sc.right - px(w, 16) - bw, cy - bh / 2, sc.right - px(w, 16),
+                              cy + bh / 2};
+    }
+    const RECT content = content_rect(w);
+    {
+        Gdiplus::Graphics g(dc);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        g.SetClip(Gdiplus::Rect(content.left, content.top, content.right - content.left, content.bottom - content.top));
+        const float r = static_cast<float>(px(w, 6)), rb = static_cast<float>(px(w, 4));
+        rounded(g, w.devices, r, t.card, t.card_border);
+        rounded(g, w.led_card, r, t.card, t.card_border);
+        auto button = [&](const RECT &b, Hit h) {
+            rounded(g, b, rb, w.hover == h ? t.button_hover : t.button, t.button_border);
+        };
+        Gdiplus::Pen separator(gp(t.card_border), 1.0f);
+        for (int i = 0; i < 3; i++) {               // a separator above each LED row
+            const RECT row = led_row(w, i);
+            g.DrawLine(&separator, static_cast<float>(row.left + px(w, 52)), static_cast<float>(row.top),
+                       static_cast<float>(row.right - px(w, 16)), static_cast<float>(row.top));
+        }
+        const bool low = led_mode_usable(w) && link::led_active_low(static_cast<uint8_t>(w.stick.led_pin));
+        draw_switch(w, g, w.led_low_toggle, low);
+        if (led_mode_usable(w)) {
+            button(w.led_button, Hit::Led);
+        } else {
+            rounded(g, w.led_button, rb, t.card, t.card_border);
+        }
+        if (w.stick.led_pin >= 0) {
+            button(w.led_pin_button, Hit::LedPin);
+        } else {                                // no stick: shown, not clickable
+            rounded(g, w.led_pin_button, rb, t.card, t.card_border);
+        }
+        // each row: a dot before its title, a separator above it, its button and bar
+        for (size_t i = 0; i < rows.size(); i++) {
+            const StickRow &row = rows[i];
+            const Slot &sl = slots[i];
+            row_marks(w, g, row, sc.left + px(w, 52), sl.dot_cy, sl.bar_top, sc.right - px(w, 16));
+            if (multi) {
+                g.DrawLine(&separator, static_cast<float>(sc.left + px(w, 52)),
+                           static_cast<float>(sl.r.top), static_cast<float>(sc.right - px(w, 16)),
+                           static_cast<float>(sl.r.top));
+            }
+            if (row.action == StickRow::Action::Flash) {
+                rounded(g, w.stick_buttons[i], rb, t.accent, t.accent, false);
+            } else if (row.action != StickRow::Action::None) {
+                rounded(g, w.stick_buttons[i], rb, t.button, t.button_border);
+            }
+        }
+    }
+    paint_path(w, dc, tr(L"Stick"));
+    SaveDC(dc);                                 // the cards' texts, under the title only
+    IntersectClipRect(dc, content.left, content.top, content.right, content.bottom);
+    const int gap = px(w, 12);
     // the LED card: its heading, then per row a title, a line and a drop-down ("Aktivität ⌄")
-    const RECT &lc = w.cards[kLedCard];
+    const RECT &lc = w.led_card;
     card_text(w, dc, {lc.left, lc.top, lc.right, lc.top + px(w, kLedHeadDip)}, glyph::kLight, tr(L"LED on the stick"),
               L"", lc.right - px(w, 16), t.text2);
     auto led_row_text = [&](int i, const wchar_t *title, const std::wstring &line, const RECT &b,
@@ -430,39 +553,15 @@ void paint_settings(Window &w, HDC dc)
     for (size_t i = 0; i < rows.size(); i++) {
         const StickRow &row = rows[i];
         const Slot &sl = slots[i];
-        const int x = sc.left + px(w, 52);
         const int right = row.button.empty() ? sc.right - px(w, 16) : w.stick_buttons[i].left - gap;
-        const int title_w = text(dc, w.fonts.body, t.text, row.title,
-                                 {x + px(w, 14), sl.title_top, right, sl.title_top + px(w, 20)},
-                                 DT_LEFT | DT_END_ELLIPSIS);
-        if (!row.tag.empty()) {
-            text(dc, w.fonts.caption, t.ok, row.tag,
-                 {x + px(w, 14) + title_w + px(w, 8), sl.title_top, right, sl.title_top + px(w, 20)},
-                 DT_LEFT | DT_END_ELLIPSIS);
-        }
-        text(dc, w.fonts.caption, t.text2, row.line, {x, sl.line_top, right, sl.line_top + px(w, 20)},
-             DT_LEFT | DT_END_ELLIPSIS);
+        row_text(w, dc, row, sc.left + px(w, 52), sl.title_top, sl.line_top, right);
         if (!row.button.empty()) {
             text(dc, w.fonts.body, row.action == StickRow::Action::Flash ? t.on_accent : t.text,
                  row.button, w.stick_buttons[i], DT_CENTER);
         }
     }
-    const RECT &ic = w.cards[kInfoCard];
-    card_text(w, dc, ic, glyph::kInfo, tr(L"About"),
-              L"C5 AirDrop " + wide(program_version()) + L" · Marcus Voß",
-              ic.right - px(w, 44), t.text2);
-    text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {ic.right - px(w, 40), ic.top, ic.right - px(w, 16), ic.bottom},
-         DT_CENTER);
     RestoreDC(dc, -1);
-    if (w.scroll_max > 0) {                     // the scroll position, as in the send page's lists
-        Gdiplus::Graphics g(dc);
-        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-        const int lh = content.bottom - content.top;
-        const int th = std::max(px(w, 24), lh * lh / (lh + w.scroll_max));
-        const int ty = content.top + (lh - th) * w.scroll / w.scroll_max;
-        rounded(g, {content.right - px(w, 7), ty + px(w, 3), content.right - px(w, 4), ty + th - px(w, 3)}, 1.5f,
-                t.text2, t.text2, false);
-    }
+    paint_scrollbar(w, dc);
 }
 
 void paint_info(Window &w, HDC dc)
@@ -477,16 +576,7 @@ void paint_info(Window &w, HDC dc)
                     t.card_border);
         }
     }
-    // the path "Einstellungen > Info"; its first part leads back
-    RECT h = w.header;
-    const int first = text(dc, w.fonts.title, w.hover == Hit::Back ? t.text : t.text2, tr(L"Settings"),
-                           h, DT_LEFT);
-    w.crumb = {h.left, h.top, h.left + first, h.bottom};
-    h.left += first + px(w, 8);
-    text(dc, w.fonts.glyphs, t.text2, glyph::kChevron, {h.left, h.top + px(w, 2), h.left + px(w, 16), h.bottom},
-         DT_CENTER);
-    h.left += px(w, 24);
-    text(dc, w.fonts.title, t.text, tr(L"About"), h, DT_LEFT);
+    paint_path(w, dc, tr(L"About"));
 
     const RECT &c0 = w.info_cards[0];
     const int icon = px(w, 24);
@@ -514,15 +604,17 @@ void paint_info(Window &w, HDC dc)
 }
 
 // One page on the window's background.
-void paint_page(Window &w, HDC dc, bool info)
+void paint_page(Window &w, HDC dc, Page page)
 {
     RECT all{0, 0, w.client.cx, w.client.cy};
     HBRUSH bg = CreateSolidBrush(w.theme.window);
     FillRect(dc, &all, bg);
     DeleteObject(bg);
     SetBkMode(dc, TRANSPARENT);
-    if (info) {
+    if (page == Page::Info) {
         paint_info(w, dc);
+    } else if (page == Page::Stick) {
+        paint_stick(w, dc);
     } else {
         paint_settings(w, dc);
     }
@@ -540,7 +632,7 @@ double slide_progress(const Window &w)
 void paint(Window &w, HDC dc)
 {
     if (!w.slide_start) {
-        paint_page(w, dc, w.info_page);
+        paint_page(w, dc, w.page);
         return;
     }
     const double p = slide_progress(w);
@@ -552,13 +644,13 @@ void paint(Window &w, HDC dc)
         pages[i] = CreateCompatibleDC(dc);
         bmps[i] = CreateCompatibleBitmap(dc, cx, cy);
         olds[i] = SelectObject(pages[i], bmps[i]);
-        paint_page(w, pages[i], i == 0 ? !w.info_page : w.info_page);
+        paint_page(w, pages[i], i == 0 ? w.from : w.page);
     }
     RECT all{0, 0, cx, cy};
     HBRUSH bg = CreateSolidBrush(w.theme.window);
     FillRect(dc, &all, bg);
     DeleteObject(bg);
-    const int dir = w.info_page ? 1 : -1;       // forwards: new page from the right
+    const int dir = w.page != Page::Settings ? 1 : -1;  // forwards: new page from the right
     BLENDFUNCTION out{AC_SRC_OVER, 0, static_cast<BYTE>(255 * (1 - p)), 0};
     BLENDFUNCTION in{AC_SRC_OVER, 0, static_cast<BYTE>(255 * p), 0};
     const int out_x = static_cast<int>(-dir * shift * p);
@@ -685,10 +777,13 @@ void start_edit(Window &w)
     InvalidateRect(w.hwnd, nullptr, FALSE);
 }
 
-void go_to(Window &w, bool info)
+void go_to(Window &w, Page page)
 {
     end_edit(w, true);
-    w.info_page = info;
+    w.from = w.page;
+    w.page = page;
+    w.scroll = 0;
+    layout(w);
     w.hover = Hit::None;
     w.slide_start = GetTickCount64();
     SetTimer(w.hwnd, 2, 10, nullptr);
@@ -784,11 +879,14 @@ void act(Window &w, Hit h)
         end_edit(w, true);
         w.host.back();
         return;
+    case Hit::StickPage:
+        go_to(w, Page::Stick);
+        return;
     case Hit::Info:
-        go_to(w, true);
+        go_to(w, Page::Info);
         return;
     case Hit::Back:
-        go_to(w, false);
+        go_to(w, Page::Settings);
         return;
     case Hit::Repo:
         ShellExecuteW(nullptr, L"open", kRepoUrl, nullptr, nullptr, SW_SHOWNORMAL);
@@ -809,20 +907,37 @@ Hit hit_test(const Window &w, POINT p)
     if (w.slide_start) {
         return Hit::None;                       // not while sliding
     }
-    if (w.info_page) {
-        if (PtInRect(&w.crumb, p)) {
-            return Hit::Back;
-        }
+    if (w.page != Page::Settings && PtInRect(&w.crumb, p)) {
+        return Hit::Back;
+    }
+    if (w.page == Page::Info) {
         if (PtInRect(&w.info_cards[1], p)) {
             return Hit::Repo;                   // the whole card opens the repository
         }
         return Hit::None;
     }
-    if (w.host.back && PtInRect(&w.home, p)) {
+    if (w.page == Page::Settings && w.host.back && PtInRect(&w.home, p)) {
         return Hit::Home;
     }
     if (p.y < content_rect(w).top) {
         return Hit::None;                       // cards scrolled under the title
+    }
+    if (w.page == Page::Stick) {
+        for (const RECT &b : w.stick_buttons) {
+            if (PtInRect(&b, p)) {
+                return Hit::Stick;
+            }
+        }
+        if (led_mode_usable(w) && PtInRect(&w.led_button, p)) {
+            return Hit::Led;
+        }
+        if (const RECT low_row = led_row(w, 2); led_mode_usable(w) && PtInRect(&low_row, p)) {
+            return Hit::LedLow;
+        }
+        if (w.stick.led_pin >= 0 && PtInRect(&w.led_pin_button, p)) {
+            return Hit::LedPin;
+        }
+        return Hit::None;
     }
     if (PtInRect(&w.name_button, p) && !w.edit) {
         return Hit::Name;
@@ -840,19 +955,8 @@ Hit hit_test(const Window &w, POINT p)
     if (PtInRect(&w.cards[kOriginalsCard], p)) {
         return Hit::Originals;
     }
-    for (const RECT &b : w.stick_buttons) {
-        if (PtInRect(&b, p)) {
-            return Hit::Stick;
-        }
-    }
-    if (led_mode_usable(w) && PtInRect(&w.led_button, p)) {
-        return Hit::Led;
-    }
-    if (const RECT low_row = led_row(w, 2); led_mode_usable(w) && PtInRect(&low_row, p)) {
-        return Hit::LedLow;
-    }
-    if (w.stick.led_pin >= 0 && PtInRect(&w.led_pin_button, p)) {
-        return Hit::LedPin;
+    if (PtInRect(&w.cards[kStickCard], p)) {
+        return Hit::StickPage;
     }
     if (PtInRect(&w.cards[kInfoCard], p)) {
         return Hit::Info;
@@ -883,6 +987,20 @@ void resize(Window &w)
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, w.dpi);
     SetWindowPos(w.hwnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top,
                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// Back a page: from the stick's or the info page to the settings, from there to the host's.
+void go_back(Window &w)
+{
+    if (w.slide_start) {
+        return;                                 // not while sliding
+    }
+    if (w.page != Page::Settings) {
+        go_to(w, Page::Settings);
+    } else if (w.host.back) {
+        end_edit(w, true);
+        w.host.back();
+    }
 }
 
 // The page's part of the window's messages: input, its timers, theme and scale.
@@ -930,7 +1048,7 @@ bool page_message(Window *w, UINT msg, WPARAM wp, LPARAM lp, LRESULT &result)
         w->pressed = Hit::None;
         const POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         w->stick_row = -1;
-        for (size_t i = 0; i < w->stick_buttons.size(); i++) {
+        for (size_t i = 0; w->page == Page::Stick && i < w->stick_buttons.size(); i++) {
             if (PtInRect(&w->stick_buttons[i], p)) {
                 w->stick_row = static_cast<int>(i);
             }
@@ -941,7 +1059,7 @@ bool page_message(Window *w, UINT msg, WPARAM wp, LPARAM lp, LRESULT &result)
         return true;
     }
     case WM_MOUSEWHEEL:
-        if (!w->info_page && w->scroll_max > 0) {
+        if (w->scroll_max > 0) {
             end_edit(*w, true);
             w->scroll -= GET_WHEEL_DELTA_WPARAM(wp) * px(*w, 48) / WHEEL_DELTA;
             layout(*w);
@@ -952,13 +1070,22 @@ bool page_message(Window *w, UINT msg, WPARAM wp, LPARAM lp, LRESULT &result)
         }
         return true;
     case WM_KEYDOWN:
-        if (wp == VK_ESCAPE && w->info_page) {
-            go_to(*w, false);                   // Esc goes back a page, then leaves
+        if (wp == VK_ESCAPE && w->page != Page::Settings) {
+            go_to(*w, Page::Settings);          // Esc goes back a page, then leaves
         } else if (wp == VK_ESCAPE && w->host.back) {
             w->host.back();
         } else if (wp == VK_ESCAPE) {
             DestroyWindow(hwnd);
         }
+        return true;
+    // "Back" from the mouse or the keyboard. Windows makes it of the mouse's first side button
+    // unless the mouse's software assigns that another command.
+    case WM_APPCOMMAND:
+        if (GET_APPCOMMAND_LPARAM(lp) != APPCOMMAND_BROWSER_BACKWARD) {
+            return false;
+        }
+        go_back(*w);
+        result = TRUE;
         return true;
     case WM_CTLCOLOREDIT:
         SetTextColor(reinterpret_cast<HDC>(wp), w->theme.text);
@@ -982,9 +1109,8 @@ bool page_message(Window *w, UINT msg, WPARAM wp, LPARAM lp, LRESULT &result)
             if (rows_changed) {
                 resize(*w);
                 InvalidateRect(hwnd, nullptr, FALSE);
-            } else if (!w->info_page && !w->slide_start) {
-                InvalidateRect(hwnd, &w->cards[kStickCard], FALSE);
-                InvalidateRect(hwnd, &w->cards[kLedCard], FALSE);
+            } else if (w->page != Page::Info && !w->slide_start) {
+                InvalidateRect(hwnd, nullptr, FALSE);
             }
         }
         return true;
@@ -1235,6 +1361,37 @@ StickView stick_view(const std::vector<Device> &devices, const FlashStatus &flas
         r.line = tr(L"Plug the ESP32-C5 into a USB port");
         view.rows.push_back(r);
     }
+    // The summary: the device being written, else the stick in use, else the first row;
+    // then how many other devices there are.
+    const auto active = std::find_if(devices.begin(), devices.end(), [](const Device &d) {
+        return d.kind == Device::Kind::Stick && d.active;
+    });
+    StickRow &s = view.summary;
+    if (flash.phase != Phase::Idle) {
+        s = flash_row(flash.port);
+    } else if (active != devices.end()) {
+        s.dot = Dot::Ok;
+        s.title = fmt(tr(L"{0} connected"), std::wstring(L"ESP32-C5"));
+        s.line = detail_text(active->detail);
+        if (!active->matches) {
+            s.dot = Dot::Warn;
+            s.line += L" · " + std::wstring(tr(L"does not match this program"));
+        }
+        if (bundled && active->firmware < *bundled) {
+            s.dot = Dot::Warn;
+            s.tag = fmt(tr(L"firmware {0} included"), v);
+        }
+    } else {
+        s = view.rows.front();
+    }
+    s.button.clear();
+    s.action = Action::None;
+    // a device being written that is gone for its restart is not among devices
+    const size_t others = devices.empty() ? 0 : devices.size() - (flash_gone ? 0 : 1);
+    if (others > 0) {
+        s.line += L" · " + (others == 1 ? std::wstring(tr(L"1 more device"))
+                                        : fmt(tr(L"{0} more devices"), std::to_wstring(others)));
+    }
     return view;
 }
 
@@ -1258,7 +1415,8 @@ void settings_page_show(bool shown)
     end_edit(*w, true);
     KillTimer(w->hwnd, 2);
     w->slide_start = 0;
-    w->info_page = false;
+    w->page = w->from = Page::Settings;
+    w->scroll = 0;
     w->hover = w->pressed = Hit::None;
     w->tracking = false;
     if (shown) {

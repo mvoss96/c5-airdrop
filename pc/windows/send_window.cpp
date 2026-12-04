@@ -963,7 +963,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     // Input goes to the page shown, and to none while the pages change; the settings page
     // follows theme and scale also while hidden.
     const bool input = msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE || msg == WM_LBUTTONDOWN ||
-                       msg == WM_LBUTTONUP || msg == WM_MOUSEWHEEL || msg == WM_KEYDOWN ||
+                       msg == WM_LBUTTONUP || msg == WM_APPCOMMAND || msg == WM_MOUSEWHEEL || msg == WM_KEYDOWN ||
                        msg == WM_SETCURSOR;
     if (input && w->slide_start) {
         return msg == WM_SETCURSOR ? DefWindowProcW(hwnd, msg, wp, lp) : 0;

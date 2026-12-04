@@ -160,7 +160,7 @@ int wmain(int argc, wchar_t **argv)
         r.dot = win::StickRow::Dot::Ok;
         r.title = win::fmt(win::tr(L"{0} connected"), L"ESP32-C5");
         r.line = win::detail_text("COM4, firmware 0.11.0, country DE, channel 44");
-        return win::StickView{{r}, 23};
+        return win::StickView{{r}, r, 23};
     };
     h.settings.stick_button = [](const win::StickRow &) {};
 
