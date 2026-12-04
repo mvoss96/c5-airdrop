@@ -4,7 +4,8 @@ The program works with any ESP32-C5 board (see the main README). These are board
 this project: a USB stick whose board edge is the USB-A plug, with a reset and a boot
 button, a status LED and a few GPIO pads.
 
-![c5-stick-h4: the board edge is the USB-A plug, the module sits behind the two buttons](pcb/c5-stick-h4/board.png)
+![c5-stick-h4, parts side: reset and boot button, LED and GPIO pads](pcb/c5-stick-h4/board-parts.png)
+![c5-stick-h4, module side: the USB-A contacts and the ESP32-C5 module](pcb/c5-stick-h4/board-module.png)
 
 | Board | ESP32-C5 | Status |
 |---|---|---|
