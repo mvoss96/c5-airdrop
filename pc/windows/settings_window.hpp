@@ -35,7 +35,7 @@ struct StickRow {
 // What the stick's card shows: one row is drawn as a plain card, several under a heading.
 struct StickView {
     std::vector<StickRow> rows;
-    int led_pin = -1;                           // the connected stick's LED GPIO, -1: no stick
+    int led_pin = -1;                           // the connected stick's LED setting, -1: no stick
     bool operator==(const StickView &) const = default;
 };
 

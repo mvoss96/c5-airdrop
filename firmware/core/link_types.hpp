@@ -10,7 +10,7 @@ namespace c5::link {
 // Below version 1.0 both sides must speak the same major.minor version: there is no
 // compatibility with older ones. The PC program offers the firmware update instead.
 constexpr uint8_t kProtocolMajor = 1;
-constexpr uint8_t kProtocolMinor = 3;
+constexpr uint8_t kProtocolMinor = 4;
 
 enum class MsgType : uint8_t {
     // session
@@ -62,7 +62,7 @@ enum class SettingKey : uint8_t {
     Country = 1,                // two ASCII letters, e.g. "DE"
     Channel = 2,                // one byte: 6, 44 or 149; not stored; starts on 44, 6 without 5 GHz
     Led = 3,                    // one byte, LedMode; not stored; starts on Traffic
-    LedPin = 4,                 // one byte: the LED's GPIO or kNoLedPin; stored; starts on kNoLedPin
+    LedPin = 4,                 // one byte, an LED setting (below) or kNoLedPin; stored; starts on kNoLedPin
 };
 
 enum class LedMode : uint8_t {
@@ -73,11 +73,31 @@ enum class LedMode : uint8_t {
 
 constexpr uint8_t kNoLedPin = 0xff;
 
+// An LED setting is the LED's GPIO, plus kLedActiveLow when the LED lights on a low level
+// (wired from 3V3 to the GPIO, as on the ESP32-C5 SuperMini).
+constexpr uint8_t kLedActiveLow = 0x80;
+
+constexpr uint8_t led_gpio(uint8_t setting)
+{
+    return setting & static_cast<uint8_t>(~kLedActiveLow);
+}
+
+constexpr bool led_active_low(uint8_t setting)
+{
+    return (setting & kLedActiveLow) != 0;
+}
+
 // A GPIO of the ESP32-C5 an LED may be set on: not USB (13, 14), flash and PSRAM
 // (15 to 22), UART0 (11, 12) or the BOOT button (28), which boards wire straight to GND.
 constexpr bool led_pin_allowed(uint8_t pin)
 {
     return pin <= 10 || (pin >= 23 && pin <= 27);
+}
+
+// An LED setting the stick takes: kNoLedPin, or an allowed GPIO with either polarity.
+constexpr bool led_setting_allowed(uint8_t setting)
+{
+    return setting == kNoLedPin || led_pin_allowed(led_gpio(setting));
 }
 
 enum class SettingResult : uint8_t {

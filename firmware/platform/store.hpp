@@ -15,7 +15,8 @@ bool country(char out[3]);
 
 bool set_country(const char *cc);
 
-// The LED's GPIO the PC program set, or link::kNoLedPin if none was ever set.
+// The LED setting the PC program set (GPIO and polarity, link_types.hpp), or link::kNoLedPin
+// if none was ever set.
 uint8_t led_pin();
 
 bool set_led_pin(uint8_t pin);

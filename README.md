@@ -50,7 +50,10 @@ in its contacts.
 ## LED
 
 Boards with a user LED can light it when data goes in or out. Set the GPIO and the mode
-under *Settings > LED on the stick* (GPIO23 on c5-stick-h4). The pin is stored on the stick.
+under *Settings > LED on the stick*. The pin is stored on the stick.
+
+- c5-stick-h4: GPIO23.
+- ESP32-C5 SuperMini: GPIO23, and turn on *Inverted*: its LED lights when the pin is low.
 
 ## How it works
 

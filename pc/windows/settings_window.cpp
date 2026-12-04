@@ -24,7 +24,7 @@ constexpr ULONGLONG kSlideMs = 200;              // page change, as in the Windo
 
 // ---- the window ------------------------------------------------------------------------
 
-enum class Hit { None, Home, Name, Folder, Toggle, Accept, Originals, Info, Back, Repo, Stick, LedPin, Led };
+enum class Hit { None, Home, Name, Folder, Toggle, Accept, Originals, Info, Back, Repo, Stick, LedPin, Led, LedLow };
 
 // The settings page's cards, top to bottom, in three sections (see kSections).
 enum Card {
@@ -50,16 +50,19 @@ const wchar_t *led_line(link::LedMode m)
     default: return tr(L"While the stick runs");
     }
 }
-// "GPIO23", "Keine", or a dash without a stick.
+// "GPIO23", "Keine", or a dash without a stick; pin is an LED setting (link_types.hpp).
 std::wstring led_pin_label(int pin)
 {
     if (pin < 0) {
         return L"–";
     }
-    return pin == link::kNoLedPin ? tr(L"None") : L"GPIO" + std::to_wstring(pin);
+    if (pin == link::kNoLedPin) {
+        return tr(L"None");
+    }
+    return L"GPIO" + std::to_wstring(link::led_gpio(static_cast<uint8_t>(pin)));
 }
 
-// The LED card: a heading, then a row for the pin and one for the mode, as the stick's
+// The LED card: a heading, then rows for the pin, the mode and the polarity, as the stick's
 // card shows several devices.
 constexpr int kLedHeadDip = 52, kLedRowDip = 56;
 
@@ -88,7 +91,7 @@ struct Window {
     RECT header{}, crumb{};                     // page title; "Einstellungen" in the path
     RECT home{};                                // "Senden" in the settings page's path
     RECT cards[kCards]{}, name_button{}, folder_button{}, toggle{}, accept_toggle{}, originals_toggle{};
-    RECT led_button{}, led_pin_button{};
+    RECT led_button{}, led_pin_button{}, led_low_toggle{};
     RECT section_labels[std::size(kSections)]{};
     StickView stick;                            // as drawn
     std::vector<RECT> stick_buttons;            // per row; empty where a row has none
@@ -124,7 +127,7 @@ bool led_mode_usable(const Window &w)
     return w.stick.led_pin >= 0 && w.stick.led_pin != link::kNoLedPin;
 }
 
-// Row i of the LED card: 0 the pin, 1 the mode.
+// Row i of the LED card: 0 the pin, 1 the mode, 2 the polarity.
 RECT led_row(const Window &w, int i)
 {
     const RECT &c = w.cards[kLedCard];
@@ -141,7 +144,7 @@ void layout(Window &w)
     const int rows = static_cast<int>(w.stick.rows.size());
     const int stick_h = rows > 1 ? px(w, 52) + rows * px(w, 56) : px(w, 66);
     const int heights[kCards] = {px(w, 66), px(w, 66), px(w, 66), px(w, 66), stick_h,
-                                 px(w, kLedHeadDip + 2 * kLedRowDip), px(w, 52), px(w, 66)};
+                                 px(w, kLedHeadDip + 3 * kLedRowDip), px(w, 52), px(w, 66)};
     int y = top;
     size_t section = 0;
     for (int i = 0; i < kCards; i++) {
@@ -176,6 +179,7 @@ void layout(Window &w)
     w.originals_toggle = right_button(w.cards[kOriginalsCard], px(w, 40), px(w, 20));
     w.led_pin_button = right_button(led_row(w, 0), px(w, 120), px(w, 32));
     w.led_button = right_button(led_row(w, 1), px(w, 120), px(w, 32));
+    w.led_low_toggle = right_button(led_row(w, 2), px(w, 40), px(w, 20));
 
     y = top;
     for (RECT &c : w.info_cards) {
@@ -299,11 +303,13 @@ void paint_settings(Window &w, HDC dc)
         draw_switch(w.accept_toggle, s.auto_accept);
         draw_switch(w.originals_toggle, s.originals);
         Gdiplus::Pen separator(gp(t.card_border), 1.0f);
-        for (int i = 0; i < 2; i++) {               // a separator above each LED row
+        for (int i = 0; i < 3; i++) {               // a separator above each LED row
             const RECT row = led_row(w, i);
             g.DrawLine(&separator, static_cast<float>(row.left + px(w, 52)), static_cast<float>(row.top),
                        static_cast<float>(row.right - px(w, 16)), static_cast<float>(row.top));
         }
+        const bool low = led_mode_usable(w) && link::led_active_low(static_cast<uint8_t>(w.stick.led_pin));
+        draw_switch(w.led_low_toggle, low);
         if (led_mode_usable(w)) {
             button(w.led_button, Hit::Led);
         } else {
@@ -406,6 +412,14 @@ void paint_settings(Window &w, HDC dc)
                  w.led_pin_button, led_pin_label(pin), pin < 0 ? t.text2 : t.text);
     led_row_text(1, tr(L"Lights up"), led_line(s.led), w.led_button, led_label(s.led),
                  led_mode_usable(w) ? t.text : t.text2);
+    {
+        const RECT r = led_row(w, 2);
+        const int x = r.left + px(w, 52), right = w.led_low_toggle.left - gap;
+        text(dc, w.fonts.body, led_mode_usable(w) ? t.text : t.text2, tr(L"Inverted"),
+             {x, r.top + px(w, 8), right, r.top + px(w, 28)}, DT_LEFT);
+        text(dc, w.fonts.caption, t.text2, tr(L"For an LED that lights on a low level"),
+             {x, r.top + px(w, 29), right, r.top + px(w, 49)}, DT_LEFT | DT_END_ELLIPSIS);
+    }
     if (multi) {
         card_text(w, dc, {sc.left, sc.top, sc.right, sc.top + px(w, 52)}, glyph::kStick,
                   tr(L"ESP32 devices"), L"", sc.right - px(w, 16), t.text2);
@@ -714,16 +728,18 @@ void act(Window &w, Hit h)
         break;
     }
     case Hit::LedPin: {
-        // "Keine" and every GPIO an LED may be on, the stick's checked
+        // "Keine" and every GPIO an LED may be on, the stick's checked. Item ids are the
+        // setting + 1; a new GPIO keeps the polarity.
+        const uint8_t current = static_cast<uint8_t>(w.stick.led_pin);
+        const bool none = current == link::kNoLedPin;
+        const uint8_t low = none ? 0 : current & link::kLedActiveLow;
         HMENU m = CreatePopupMenu();
-        auto item = [&](int pin) {
-            AppendMenuW(m, MF_STRING | (pin == w.stick.led_pin ? MF_CHECKED : 0), pin + 1,
-                        led_pin_label(pin).c_str());
-        };
-        item(link::kNoLedPin);
-        for (int pin = 0; pin < link::kNoLedPin; pin++) {
+        AppendMenuW(m, MF_STRING | (none ? MF_CHECKED : 0), link::kNoLedPin + 1, tr(L"None"));
+        for (int pin = 0; pin < link::kLedActiveLow; pin++) {
             if (link::led_pin_allowed(static_cast<uint8_t>(pin))) {
-                item(pin);
+                const bool checked = !none && link::led_gpio(current) == pin;
+                AppendMenuW(m, MF_STRING | (checked ? MF_CHECKED : 0), (pin | low) + 1,
+                            led_pin_label(pin).c_str());
             }
         }
         POINT at{w.led_pin_button.left, w.led_pin_button.bottom + px(w, 2)};
@@ -736,6 +752,12 @@ void act(Window &w, Hit h)
             w.hooks.set_led_pin(static_cast<uint8_t>(cmd - 1));
             w.stick.led_pin = static_cast<int>(cmd - 1);
         }
+        break;
+    }
+    case Hit::LedLow: {
+        const uint8_t setting = static_cast<uint8_t>(w.stick.led_pin) ^ link::kLedActiveLow;
+        w.hooks.set_led_pin(setting);
+        w.stick.led_pin = setting;
         break;
     }
     case Hit::Led: {
@@ -825,6 +847,9 @@ Hit hit_test(const Window &w, POINT p)
     }
     if (led_mode_usable(w) && PtInRect(&w.led_button, p)) {
         return Hit::Led;
+    }
+    if (const RECT low_row = led_row(w, 2); led_mode_usable(w) && PtInRect(&low_row, p)) {
+        return Hit::LedLow;
     }
     if (w.stick.led_pin >= 0 && PtInRect(&w.led_pin_button, p)) {
         return Hit::LedPin;

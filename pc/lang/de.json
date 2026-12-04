@@ -78,6 +78,8 @@
   "Pin": "Anschluss",
   "Connect a stick first": "Erst einen Stick verbinden",
   "Stored on the stick": "Wird im Stick gespeichert",
+  "Inverted": "Invertiert",
+  "For an LED that lights on a low level": "Für LEDs, die bei Low-Pegel leuchten",
   "Lights up": "Leuchtet",
   "ESP32 devices": "ESP32-Geräte",
   "About": "Info",

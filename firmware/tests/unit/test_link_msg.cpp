@@ -64,7 +64,7 @@ static void test_session()
 {
     Hello h;
     memcpy(h.program.data(), "pc 0.1", 6);
-    check_message(h, {0x01, 0x03, 'p', 'c', ' ', '0', '.', '1'}, false, [](const Hello &a, const Hello &b) {
+    check_message(h, {0x01, 0x04, 'p', 'c', ' ', '0', '.', '1'}, false, [](const Hello &a, const Hello &b) {
         return a.major == b.major && a.minor == b.minor && a.program == b.program;
     });
     Hello too_long;
@@ -279,6 +279,10 @@ static void test_led_pins()
     for (uint8_t pin : std::initializer_list<uint8_t>{11, 12, 13, 14, 15, 19, 22, 28, 29, kNoLedPin}) {
         CHECK(!led_pin_allowed(pin));
     }
+    CHECK(led_setting_allowed(kNoLedPin));
+    CHECK(led_setting_allowed(23) && led_setting_allowed(23 | kLedActiveLow));
+    CHECK(!led_setting_allowed(13 | kLedActiveLow) && !led_setting_allowed(0x7f));
+    CHECK(led_gpio(23 | kLedActiveLow) == 23 && led_active_low(23 | kLedActiveLow) && !led_active_low(23));
 }
 
 int main()

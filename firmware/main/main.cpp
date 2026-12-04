@@ -347,26 +347,31 @@ void answer_mdns(const awdl::State &s, const uint8_t *d, size_t len)
 }
 
 // Light the LED as the PC program chose: off, while data frames go to or come from a
-// peer, or always. A pin no longer used for it goes back to its reset state.
+// peer, or always; an active-low LED gets the inverted level. A pin no longer used for it
+// goes back to its reset state.
 void update_led(int64_t now)
 {
     static uint32_t last_count = 0;
     static int64_t last_us = -kLedHoldUs;
     static bool on = false;
-    static uint8_t pin = link::kNoLedPin;
-    if (const uint8_t want_pin = messages::led_pin(); want_pin != pin) {
-        if (pin != link::kNoLedPin) {
-            gpio_reset_pin(static_cast<gpio_num_t>(pin));
+    static uint8_t setting = link::kNoLedPin;
+    static gpio_num_t pin = GPIO_NUM_NC;
+    static uint32_t off_level = 0;
+    if (const uint8_t want = messages::led_pin(); want != setting) {
+        if (pin != GPIO_NUM_NC) {
+            gpio_reset_pin(pin);
         }
-        pin = want_pin;
+        setting = want;
+        pin = setting == link::kNoLedPin ? GPIO_NUM_NC : static_cast<gpio_num_t>(link::led_gpio(setting));
+        off_level = link::led_active_low(setting) ? 1 : 0;
         on = false;
-        if (pin != link::kNoLedPin) {
-            gpio_reset_pin(static_cast<gpio_num_t>(pin));
-            gpio_set_direction(static_cast<gpio_num_t>(pin), GPIO_MODE_OUTPUT);
-            gpio_set_level(static_cast<gpio_num_t>(pin), 0);
+        if (pin != GPIO_NUM_NC) {
+            gpio_reset_pin(pin);
+            gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+            gpio_set_level(pin, off_level);
         }
     }
-    if (pin == link::kNoLedPin) {
+    if (pin == GPIO_NUM_NC) {
         return;
     }
     const uint32_t count = radio::stats().to_us + s_data_sent;
@@ -379,7 +384,7 @@ void update_led(int64_t now)
                       (mode == link::LedMode::Traffic && now - last_us < kLedHoldUs);
     if (want != on) {
         on = want;
-        gpio_set_level(static_cast<gpio_num_t>(pin), on ? 1 : 0);
+        gpio_set_level(pin, on ? off_level ^ 1 : off_level);
     }
 }
 
@@ -490,7 +495,7 @@ extern "C" void app_main(void)
     messages::init();
     ESP_LOGI(TAG, "c5-airdrop firmware %s", esp_app_get_description()->version);
     store::init();
-    if (const uint8_t pin = store::led_pin(); link::led_pin_allowed(pin)) {
+    if (const uint8_t pin = store::led_pin(); pin != link::kNoLedPin && link::led_setting_allowed(pin)) {
         messages::set_led_pin(pin);         // never set, or unusable: no LED
     }
     char country[3] = "DE";                 // never set: listen where we measured

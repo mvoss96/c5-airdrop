@@ -344,7 +344,7 @@ void StickImpl::set_setting(const link::Set &req, link::Value &answer)
     }
     if (req.key == link::SettingKey::LedPin) {
         const uint8_t pin = req.len == 1 ? req.value[0] : 0;
-        if (req.len != 1 || (pin != link::kNoLedPin && !link::led_pin_allowed(pin)) ||
+        if (req.len != 1 || !link::led_setting_allowed(pin) ||
             !store::set_led_pin(pin)) {
             answer.result = link::SettingResult::BadValue;
             return;

@@ -22,7 +22,8 @@ bool ready();
 void set_channel(uint8_t channel);
 uint8_t channel();
 
-// Connection task to radio task: when the LED lights, and on which GPIO (kNoLedPin: none).
+// Connection task to radio task: when the LED lights, and its setting: GPIO and polarity
+// (link_types.hpp; kNoLedPin: none).
 void set_led(link::LedMode mode);
 link::LedMode led();
 void set_led_pin(uint8_t pin);

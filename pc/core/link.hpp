@@ -107,7 +107,7 @@ public:
     void set_channel(uint8_t channel);          // throws if refused
     void set_led(link::LedMode mode);           // throws if refused
     void set_led_pin(uint8_t pin);              // throws if refused
-    uint8_t led_pin();                          // the stick's LED GPIO, or link::kNoLedPin
+    uint8_t led_pin();                          // the stick's LED setting, or link::kNoLedPin
     void set_log_level(link::LogLevel lowest);
     void wake();
 

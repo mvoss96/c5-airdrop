@@ -108,7 +108,8 @@ public:
     // session is not replaced while fn runs; if the stick is lost, fn's calls fail.
     bool with_link(const std::function<void(Link &)> &fn);
 
-    // The connected stick's LED GPIO (link::kNoLedPin: none); -1 while no stick is connected.
+    // The connected stick's LED setting, GPIO and polarity (link::kNoLedPin: none); -1 while
+    // no stick is connected.
     int led_pin() const { return led_pin_; }
     // Store a new LED GPIO on the connected stick; sent from the receiver's thread.
     void set_led_pin(uint8_t pin)
