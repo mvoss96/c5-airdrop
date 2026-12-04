@@ -1,11 +1,7 @@
 # C5 AirDrop
 
-AirDrop for Windows. Send photos and files from an iPhone, iPad or Mac to your PC and back,
-the same way you would between two Apple devices.
-
-AirDrop runs over AWDL, Apple's own peer-to-peer Wi-Fi, which a PC's Wi-Fi cannot speak. A
-small USB stick with an ESP32-C5 takes over the radio part; the program on the PC handles
-the rest. To Apple devices the PC is an ordinary AirDrop target.
+Use an ESP32-C5 as an AirDrop adapter for Windows. Plug it into USB, and iPhones, iPads and
+Macs can send files to the PC and receive files from it.
 
 ![The send window, the settings and the notification that asks to accept a file](docs/images/overview.png)
 
