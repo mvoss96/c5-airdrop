@@ -29,4 +29,23 @@ will have one built in. Alternatively, order the board 2.0 mm thick (not tried).
 Before ordering an untested board, check the schematic and the layout yourself. Set the
 LED pin in the program (*Settings > LED on the stick*) to the GPIO the schematic shows.
 
-A case for the stick will follow as STEP files.
+## Case
+
+A printed two-part case for c5-stick-h4, tested in print:
+
+- `c5-stick-schale-druck.stl`: the shell (floor, side walls, front wall around the USB tongue with
+  the 0.5 mm shim under it). Print it on its underside, so the shim lies flat on the bed.
+- `c5-stick-deckel-druck.stl`: the lid with the end cap, two spring tongues over the buttons and the
+  C5 logo, already turned upside down for printing. `c5-stick-deckel-druck.3mf` is the same lid with
+  the logo as a second part for a two-colour print (Bambu Studio format).
+- `c5-stick-schale.step`, `c5-stick-deckel.step`: the parts as STEP solids.
+
+All parts print without support (0.4 mm nozzle, 0.2 mm layers).
+
+Assembly: slide the board into the shell from the back, tongue first through the front ring,
+lifting its end over the floor rib at the last millimetre. Lay the lid on about 2 mm too far
+back, let its hooks drop into the side walls and slide it forward until it snaps in.
+
+The parts are built in Solid Edge by `cad/bauen.py` (`python bauen.py alle`; Windows,
+pywin32). `cad/geometrie.py` holds every dimension; the script writes `cad/geometrie.par`,
+`cad/schale.par` and `cad/deckel.par` and exports the STEP files.
