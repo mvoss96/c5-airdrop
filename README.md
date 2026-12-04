@@ -45,8 +45,7 @@ in its contacts.
 - Windows only. The core also builds on Linux, but there is no Linux front end yet.
 - One transfer at a time. Other senders wait.
 - Range is a few metres. Apple devices ignore AWDL peers with a weak signal.
-- A Mac sends over AWDL only while its AirDrop window is open. An iPhone with its screen
-  off barely listens.
+- An iPhone answers slowly while its screen is off. Wake it before sending.
 
 ## LED
 
