@@ -1,9 +1,11 @@
 # C5 AirDrop
 
-AirDrop between a Windows PC and iPhones, iPads and Macs. An ESP32-C5 plugged into USB
-does the radio part: it speaks AWDL, Apple's peer-to-peer Wi-Fi on 5 GHz. The Windows
-program handles TLS, HTTP and the AirDrop protocol. To Apple devices the PC looks like
-any other AirDrop target.
+AirDrop for Windows. Send photos and files from an iPhone, iPad or Mac to your PC and back,
+the same way you would between two Apple devices.
+
+AirDrop runs over AWDL, Apple's own peer-to-peer Wi-Fi, which a PC's Wi-Fi cannot speak. A
+small USB stick with an ESP32-C5 takes over the radio part; the program on the PC handles
+the rest. To Apple devices the PC is an ordinary AirDrop target.
 
 ![The send window, the settings and the notification that asks to accept a file](docs/images/overview.png)
 
