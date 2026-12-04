@@ -33,6 +33,10 @@ LED pin in the program (*Settings > LED on the stick*) to the GPIO the schematic
 
 A printed two-part case for c5-stick-h4, tested in print:
 
+![c5-stick-h4 in its closed case](c5-stick-case.png)
+![The board in the shell, lid removed](c5-stick-case-open.png)
+
+
 - `c5-stick-schale-druck.stl`: the shell (floor, side walls, front wall around the USB tongue with
   the 0.5 mm shim under it). Print it on its underside, so the shim lies flat on the bed.
 - `c5-stick-deckel-druck.stl`: the lid with the end cap, two spring tongues over the buttons and the
