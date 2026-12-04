@@ -92,7 +92,8 @@ interface, `python tools/readme-image/update.py` renews the picture at the top.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Third-party code and data and their licences are listed in
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
 This project is not affiliated with Apple. AirDrop, iPhone, iPad and Mac are trademarks
 of Apple Inc.
