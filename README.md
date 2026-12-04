@@ -21,9 +21,11 @@ Speed is about 0.6 to 0.9 MB/s in both directions. The USB link to the C5 caps i
 
 ## What you need
 
-- An ESP32-C5 board, connected through the chip's own USB port. The reference board is
-  the ESP32-C5 SuperMini. On a board with two USB ports, use the one marked *USB*, not
-  *UART*. [hardware](hardware) has a USB stick board made for this project.
+- An ESP32-C5 board, connected through the chip's own USB port. On a board with two USB
+  ports, use the one marked *USB*, not *UART*. Tested with the ESP32-C5 SuperMini.
+- Or the project's own stick: [c5-stick-h4](hardware) is an ESP32-C5 board whose edge is
+  the USB-A plug, with a printed two-part case. Gerber files, parts list and the case's
+  print files are in [hardware](hardware).
 - Windows 11, 64-bit. Administrator rights are not needed.
 - An iPhone, iPad or Mac with AirDrop.
 
@@ -51,8 +53,8 @@ in its contacts.
 
 ## LED
 
-Many C5 boards have no user LED. Boards that do can light theirs when data goes in or out.
-Set the GPIO and the mode under *Settings > LED on the stick*. The pin is stored on the stick.
+Boards with a user LED can light it when data goes in or out. Set the GPIO and the mode
+under *Settings > LED on the stick* (GPIO23 on c5-stick-h4). The pin is stored on the stick.
 
 ## How it works
 
