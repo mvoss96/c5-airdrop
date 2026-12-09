@@ -1,5 +1,5 @@
 // USB protocol messages: the exact bytes of every message (they pin the layout in
-// docs/plan.md), round trips, length checks, and a whole frame through the receiver.
+// docs/protocol.md), round trips, length checks, and a whole frame through the receiver.
 #include <initializer_list>
 
 #include "check.h"

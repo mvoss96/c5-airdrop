@@ -400,7 +400,7 @@ void flash_firmware(const std::string &port, const FirmwarePackage &pkg,
     }
 
     // Restart through the watchdog (esptool watchdog_reset); the RTS reset once left the
-    // port hanging (lessons.md, "flash with esptool --after watchdog-reset").
+    // port hanging (lessons.md, "restart after flashing through the watchdog").
     rom.write_reg(kWdtProtect, kWdtKey);
     rom.write_reg(kWdtConfig1, 2000);
     rom.write_reg(kWdtConfig0, (1u << 31) | (5u << 28) | (1u << 8) | 2);

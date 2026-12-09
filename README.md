@@ -62,8 +62,8 @@ It talks to the PC over USB with a small framed protocol. The PC program does TL
 binary plists, the cpio/gzip archives AirDrop uses, and the Windows interface. Both sides
 share the protocol code in `firmware/core`.
 
-- [docs/plan.md](docs/plan.md): design decisions and the USB protocol
-- [docs/lessons.md](docs/lessons.md): measurements, Apple quirks and what didn't work
+- [docs/protocol.md](docs/protocol.md): the USB protocol between stick and PC program
+- [docs/lessons.md](docs/lessons.md): what was measured on Apple devices and the stick, and the rules the code follows because of it
 
 ## Building
 

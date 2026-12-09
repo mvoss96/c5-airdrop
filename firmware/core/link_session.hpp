@@ -1,6 +1,6 @@
 /*
  * The stick's side of the USB protocol: handshake, sign of life, connections with credit,
- * requests and the error rules (docs/plan.md, "USB protocol").
+ * requests and the error rules (docs/protocol.md).
  *
  * The session only decides. It reads frames and time and tells the stick what to do
  * through the Stick interface: send a frame, open or close a socket, hand data on. The

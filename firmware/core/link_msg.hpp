@@ -1,6 +1,6 @@
 /*
  * Messages of the USB protocol: one struct per message with encode (payload bytes) and
- * decode (checks the length). Layout: docs/plan.md, "Message layout". Numbers are
+ * decode (checks the length). Layout: docs/protocol.md. Numbers are
  * little-endian; addresses are raw bytes; a text or value field is always last and takes
  * the rest of the payload.
  *

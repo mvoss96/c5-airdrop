@@ -1,5 +1,5 @@
 /*
- * Messages between the radio task and the connection task (docs/plan.md, structure 4).
+ * Messages between the radio task and the connection task.
  * Each kind holds only its latest value: a newer one replaces an unread older one.
  */
 #pragma once

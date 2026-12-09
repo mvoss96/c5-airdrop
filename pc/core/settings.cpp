@@ -121,7 +121,7 @@ bool save_settings(const std::filesystem::path &file, const Settings &s)
 uint8_t channel_for_country(std::string_view code)
 {
     // Measured only for Germany (44). Channel 149 for the US and Canada is an assumption
-    // until it is measured there (docs/plan.md, open facts).
+    // until it is measured there.
     if (code == "US" || code == "CA") {
         return 149;
     }

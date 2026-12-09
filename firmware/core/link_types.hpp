@@ -1,6 +1,6 @@
 /*
  * Every kind of value in the USB protocol between stick and PC program, as enums with a
- * fixed size. Layout of each message: link_msg.hpp; decisions: docs/plan.md.
+ * fixed size. Layout of each message: link_msg.hpp and docs/protocol.md.
  */
 #pragma once
 #include <cstdint>

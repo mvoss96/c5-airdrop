@@ -1,4 +1,4 @@
-# PC program for the C5 AirDrop stick (docs/plan.md, "PC program").
+# PC program for the C5 AirDrop stick.
 # Windows: configure with the vcpkg toolchain file so OpenSSL comes from pc/vcpkg.json.
 # Linux: plain CMake with the distribution's OpenSSL; only the shared core and its tests
 # are built there (the Linux program is postponed).

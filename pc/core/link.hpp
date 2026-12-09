@@ -1,5 +1,5 @@
 // The PC side of the USB protocol: a session with one stick, connections with credit,
-// requests, and finding sticks (docs/plan.md, "USB protocol"). Messages, framing and
+// requests, and finding sticks (docs/protocol.md). Messages, framing and
 // credit come from the firmware's code (firmware/core).
 #pragma once
 #include <chrono>
@@ -187,7 +187,7 @@ struct FoundPort {
     std::optional<link::HelloReply> reply;
 };
 
-// The four stages of docs/plan.md: USB ID, skip ports in use, handshake, report the rest
+// The four stages of docs/protocol.md: USB ID, skip ports in use, handshake, report the rest
 // as unknown Espressif devices.
 std::vector<FoundPort> find_sticks(Millis timeout = 1500ms);
 // The same for one port.

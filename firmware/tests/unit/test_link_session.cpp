@@ -1,5 +1,5 @@
 // Stick side of the USB protocol: handshake, sign of life, error rules, connections with
-// credit, and the scenarios of docs/plan.md M3 (late close, PC gone, corrupted frame,
+// credit, and the failure cases (late close, PC gone, corrupted frame,
 // port reopened, credit exhausted).
 #include <algorithm>
 #include <vector>
