@@ -1,4 +1,5 @@
-// Icons of the program and the status area (make_icons.py builds the *-off ones), and the
+// Icons of the program and the status area (make_icons.py builds the *-off and *-dev
+// ones), and the
 // version resource Windows shows in the file's properties.
 #pragma code_page(65001)
 #include <winver.h>
@@ -12,6 +13,11 @@ IDI_TRAY_DARK        ICON   "tray-dark.ico"
 IDI_TRAY_LIGHT       ICON   "tray-light.ico"
 IDI_TRAY_DARK_OFF    ICON   "tray-dark-off.ico"
 IDI_TRAY_LIGHT_OFF   ICON   "tray-light-off.ico"
+IDI_APP_DEV            ICON   "app-dev.ico"
+IDI_TRAY_DARK_DEV      ICON   "tray-dark-dev.ico"
+IDI_TRAY_LIGHT_DEV     ICON   "tray-light-dev.ico"
+IDI_TRAY_DARK_OFF_DEV  ICON   "tray-dark-off-dev.ico"
+IDI_TRAY_LIGHT_OFF_DEV ICON   "tray-light-off-dev.ico"
 
 // C5PC_V1..3 and C5PC_VERSION_DOTTED come from pc/VERSION (CMakeLists.txt).
 #define C5_STR2(x) #x

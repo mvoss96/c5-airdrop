@@ -7,6 +7,8 @@
 #include <chrono>
 #include <memory>
 
+#include "version.hpp"
+
 namespace c5::pc::win {
 
 using namespace std::chrono_literals;
@@ -16,7 +18,9 @@ namespace {
 const char *kRepo = "https://github.com/mvoss96/c5-airdrop";
 
 // Releases come from GitHub; C5AIRDROP_UPDATE_SOURCE (a folder or URL) replaces it for
-// tests. GitHub works only while the repository is public: no token is shipped.
+// tests. GitHub works only while the repository is public: no token is shipped. A dev
+// build also reads pre-releases, where the dev channel's releases are; Velopack takes
+// only releases of the channel the program was installed from.
 std::unique_ptr<Velopack::UpdateManager> manager()
 {
     char source[1024];
@@ -24,7 +28,7 @@ std::unique_ptr<Velopack::UpdateManager> manager()
         return std::make_unique<Velopack::UpdateManager>(source);
     }
     return std::make_unique<Velopack::UpdateManager>(
-        std::make_unique<Velopack::GithubSource>(kRepo));
+        std::make_unique<Velopack::GithubSource>(kRepo, "", dev_build()));
 }
 
 }  // namespace

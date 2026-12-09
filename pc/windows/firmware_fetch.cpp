@@ -13,6 +13,7 @@
 #include "firmware.hpp"
 #include "link_types.hpp"
 #include "paths.hpp"
+#include "version.hpp"
 
 namespace c5::pc::win {
 
@@ -21,7 +22,12 @@ namespace fs = std::filesystem;
 namespace {
 
 const wchar_t *kHost = L"github.com";
-const wchar_t *kDir = L"/mvoss96/c5-airdrop/releases/download/firmware/";
+// The release the firmware comes from: "firmware", or "firmware-dev" for a dev build.
+std::wstring release_dir()
+{
+    return dev_build() ? L"/mvoss96/c5-airdrop/releases/download/firmware-dev/"
+                       : L"/mvoss96/c5-airdrop/releases/download/firmware/";
+}
 constexpr size_t kMaxText = 4096;
 constexpr size_t kMaxPackage = 16u << 20;
 
@@ -112,7 +118,7 @@ fs::path downloaded_firmware()
 std::optional<fs::path> fetch_newer_firmware(const std::array<uint8_t, 3> &have,
                                              const std::function<void(const std::string &)> &log)
 {
-    const auto text = https_get(std::wstring(kDir) + L"firmware.txt", kMaxText);
+    const auto text = https_get(release_dir() + L"firmware.txt", kMaxText);
     if (!text) {
         log("firmware release: firmware.txt not reachable");
         return std::nullopt;
@@ -139,7 +145,7 @@ std::optional<fs::path> fetch_newer_firmware(const std::array<uint8_t, 3> &have,
         return std::nullopt;                    // nothing newer that this program can talk to
     }
     log("firmware release: downloading " + announced);
-    const auto package = https_get(std::wstring(kDir) + L"firmware.tgz", kMaxPackage);
+    const auto package = https_get(release_dir() + L"firmware.tgz", kMaxPackage);
     if (!package || sha256_hex(*package) != sum) {
         log("firmware release: package missing or checksum wrong");
         return std::nullopt;

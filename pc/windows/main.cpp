@@ -155,12 +155,14 @@ void update_icon(DWORD action)
     bool present;
     {
         std::lock_guard lock(g_status_mu);
-        tip = std::wstring(kName) + L" – " + g_status;
+        tip = std::wstring(dev_build() ? L"C5 AirDrop Dev" : kName) + L" – " + g_status;
         present = g_present;
     }
     const bool light = win::light_taskbar();
-    const int icon = light ? (present ? IDI_TRAY_DARK : IDI_TRAY_DARK_OFF)
-                           : (present ? IDI_TRAY_LIGHT : IDI_TRAY_LIGHT_OFF);
+    const int icon = dev_build() ? (light ? (present ? IDI_TRAY_DARK_DEV : IDI_TRAY_DARK_OFF_DEV)
+                                          : (present ? IDI_TRAY_LIGHT_DEV : IDI_TRAY_LIGHT_OFF_DEV))
+                                 : (light ? (present ? IDI_TRAY_DARK : IDI_TRAY_DARK_OFF)
+                                          : (present ? IDI_TRAY_LIGHT : IDI_TRAY_LIGHT_OFF));
     n.hIcon = static_cast<HICON>(LoadImageW(g_instance, MAKEINTRESOURCEW(icon),
                                             IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
                                             GetSystemMetrics(SM_CYSMICON), 0));

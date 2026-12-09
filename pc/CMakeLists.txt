@@ -127,8 +127,10 @@ if(WIN32)
 
     # Status icon and notifications; C++/WinRT comes with the Windows SDK.
     enable_language(RC)
-    # The version for app.rc's version resource, as numbers and as "0.6.0".
-    string(REPLACE "." ";" C5PC_VERSION_PARTS "${C5PC_VERSION}")
+    # The version for app.rc's version resource, as numbers and as "0.6.0" (a dev
+    # build's "-dev.N" only in the text).
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" C5PC_VERSION_NUM "${C5PC_VERSION}")
+    string(REPLACE "." ";" C5PC_VERSION_PARTS "${C5PC_VERSION_NUM}")
     list(GET C5PC_VERSION_PARTS 0 C5PC_V1)
     list(GET C5PC_VERSION_PARTS 1 C5PC_V2)
     list(GET C5PC_VERSION_PARTS 2 C5PC_V3)

@@ -3,11 +3,14 @@
 # which the tray app reads to offer the update. The release is marked as a pre-release, so
 # GitHub's "Latest" and Velopack's update feed keep pointing at the PC program.
 # Started by pushing a tag fw-v<version> that matches firmware/VERSION, e.g. fw-v0.7.1.
+# A tag fw-dev-v<version> publishes into the release "firmware-dev" instead, which only
+# dev builds of the program read. A good dev firmware is published later under the same
+# version with fw-v<version>.
 name: Firmware
 
 on:
   push:
-    tags: ["fw-v*"]
+    tags: ["fw-v*", "fw-dev-v*"]
 
 permissions:
   contents: write
@@ -24,7 +27,7 @@ jobs:
           . "$IDF_PATH/export.sh"
           cd firmware
           v=$(cat VERSION)
-          if [ "fw-v$v" != "${{ github.ref_name }}" ]; then
+          if [ "fw-v$v" != "${{ github.ref_name }}" ] && [ "fw-dev-v$v" != "${{ github.ref_name }}" ]; then
             echo "tag ${{ github.ref_name }} does not match firmware/VERSION ($v)"; exit 1
           fi
           idf.py build
@@ -53,14 +56,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
           v=$(sed -n 's/^version //p' firmware/firmware.txt)
-          if ! gh release view firmware -R "$REPO" > /dev/null 2>&1; then
-            gh release create firmware -R "$REPO" --prerelease --title "C5 firmware" --notes "Firmware $v"
+          case "$TAG" in
+            fw-dev-v*) rel=firmware-dev; title="C5 firmware $v (dev)" ;;
+            *)         rel=firmware;     title="C5 firmware $v" ;;
+          esac
+          if ! gh release view "$rel" -R "$REPO" > /dev/null 2>&1; then
+            gh release create "$rel" -R "$REPO" --prerelease --title "$title" --notes "Firmware $v"
           fi
           # The package first: an app that reads firmware.txt meanwhile finds the old package
           # and rejects it by its checksum.
-          gh release upload firmware -R "$REPO" --clobber firmware/firmware.tgz
-          gh release upload firmware -R "$REPO" --clobber firmware/firmware.txt
-          gh release edit firmware -R "$REPO" --prerelease --title "C5 firmware $v" \
-            --notes "Firmware $v for the ESP32-C5 (tag ${{ github.ref_name }}). The tray app offers it to sticks with an older version."
+          gh release upload "$rel" -R "$REPO" --clobber firmware/firmware.tgz
+          gh release upload "$rel" -R "$REPO" --clobber firmware/firmware.txt
+          gh release edit "$rel" -R "$REPO" --prerelease --title "$title" \
+            --notes "Firmware $v for the ESP32-C5 (tag $TAG). The tray app offers it to sticks with an older version."

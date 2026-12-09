@@ -580,13 +580,14 @@ void paint_info(Window &w, HDC dc)
 
     const RECT &c0 = w.info_cards[0];
     const int icon = px(w, 24);
-    HICON app = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP),
+    HICON app = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr),
+                                              MAKEINTRESOURCEW(dev_build() ? IDI_APP_DEV : IDI_APP),
                                               IMAGE_ICON, icon, icon, 0));
     DrawIconEx(dc, c0.left + px(w, 16), (c0.top + c0.bottom - icon) / 2, app, icon, icon, 0,
                nullptr, DI_NORMAL);
     DestroyIcon(app);
     const int right = w.info_cards[0].right - px(w, 16);
-    card_text(w, dc, c0, nullptr, L"C5 AirDrop",
+    card_text(w, dc, c0, nullptr, dev_build() ? L"C5 AirDrop Dev" : L"C5 AirDrop",
               L"Version " + wide(program_version()) +
                   L" · " + tr(L"AirDrop for Windows with an ESP32-C5"),
               right, t.text2);
@@ -1462,7 +1463,7 @@ void open_settings_window(const SettingsHooks &hooks)
         wc.lpfnWndProc = window_proc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = nullptr;                   // set per position in WM_SETCURSOR
-        wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP));
+        wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(dev_build() ? IDI_APP_DEV : IDI_APP));
         wc.lpszClassName = L"C5AirDropSettings";
         RegisterClassExW(&wc);
         registered = true;
@@ -1474,7 +1475,7 @@ void open_settings_window(const SettingsHooks &hooks)
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(mon, &mi);
     const DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    const HWND hwnd = CreateWindowExW(0, L"C5AirDropSettings", L"C5 AirDrop", style, mi.rcWork.left,
+    const HWND hwnd = CreateWindowExW(0, L"C5AirDropSettings", dev_build() ? L"C5 AirDrop Dev" : L"C5 AirDrop", style, mi.rcWork.left,
                                       mi.rcWork.top, 100, 100, nullptr, nullptr,
                                       GetModuleHandleW(nullptr), nullptr);
     Window *w = make_page(hwnd, hooks, {});

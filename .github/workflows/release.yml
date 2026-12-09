@@ -1,5 +1,7 @@
 # Build the firmware and the Windows program and publish them as one GitHub release.
-# Started by pushing a tag v<version> that matches pc/VERSION, e.g. v0.1.2.
+# Started by pushing a tag v<version> that matches pc/VERSION, e.g. v0.1.2. A dev version
+# (v0.9.0-dev.1) becomes a pre-release in Velopack's channel "dev": only programs
+# installed from a dev release take it, and it does not become GitHub's "Latest".
 name: Release
 
 on:
@@ -64,12 +66,20 @@ jobs:
           ctest --test-dir build --output-on-failure
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161
+      # Dev tags (v0.9.0-dev.1) go into Velopack's channel "dev" as GitHub pre-releases.
+      - name: Channel
+        shell: pwsh
+        run: |
+          $dev = "${{ github.ref_name }}".Contains("-dev.")
+          "CHANNEL=$(if ($dev) { 'dev' } else { 'win' })" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "PRE=$(if ($dev) { '--pre' } else { '' })" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
       - name: Pack
         shell: pwsh
         run: |
-          # The previous release lets vpk build a delta update; the first release has none.
-          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases
+          # The previous release of the channel lets vpk build a delta update; the first has none.
+          vpk download github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases --channel $env:CHANNEL @($env:PRE | Where-Object { $_ })
           $global:LASTEXITCODE = 0
           pwsh pc/tools/pack.ps1 -Build build -Firmware firmware/firmware.tgz -Out releases
       - name: Publish
-        run: vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases --publish --tag "${{ github.ref_name }}" --releaseName "C5 AirDrop ${{ github.ref_name }}"
+        shell: pwsh
+        run: vpk upload github --repoUrl "https://github.com/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir releases --publish --tag "${{ github.ref_name }}" --releaseName "C5 AirDrop ${{ github.ref_name }}" --channel $env:CHANNEL @($env:PRE | Where-Object { $_ })

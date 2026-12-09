@@ -19,6 +19,7 @@
 
 #include "paths.hpp"
 #include "resource.h"
+#include "version.hpp"
 #include "sender.hpp"
 #include "ui.hpp"
 
@@ -1214,7 +1215,7 @@ HWND create_window(const std::vector<fs::path> &files, const SendHooks &hooks)
         WNDCLASSEXW wc = {sizeof(wc)};
         wc.lpfnWndProc = window_proc;
         wc.hInstance = GetModuleHandleW(nullptr);
-        wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(IDI_APP));
+        wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(dev_build() ? IDI_APP_DEV : IDI_APP));
         wc.lpszClassName = L"C5AirDropSend";
         RegisterClassExW(&wc);
         registered = true;
@@ -1227,7 +1228,7 @@ HWND create_window(const std::vector<fs::path> &files, const SendHooks &hooks)
     GetCursorPos(&cursor);
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &mi);
-    w->hwnd = CreateWindowExW(0, L"C5AirDropSend", L"C5 AirDrop", WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+    w->hwnd = CreateWindowExW(0, L"C5AirDropSend", dev_build() ? L"C5 AirDrop Dev" : L"C5 AirDrop", WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                               mi.rcWork.left, mi.rcWork.top, 100, 100, nullptr, nullptr,
                               GetModuleHandleW(nullptr), nullptr);
     w->dpi = GetDpiForWindow(w->hwnd);
